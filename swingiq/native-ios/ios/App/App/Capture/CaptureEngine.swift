@@ -132,6 +132,10 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
         session.beginConfiguration()
         defer { session.commitConfiguration() }
+        // Gapper sets up the phone's audio itself so its voice plays out of the speaker while the mic records
+        // (left to AVFoundation, speech would go to the quiet earpiece).
+        session.automaticallyConfiguresApplicationAudioSession = false
+        CaptureEngine.configureAudioSession()
         // .inputPriority: the device's activeFormat decides (otherwise a preset silently caps us at 30 fps).
         session.sessionPreset = .inputPriority
         session.inputs.forEach { session.removeInput($0) }
@@ -174,6 +178,13 @@ final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         let info = CaptureEngine.describe(pick.0, fps: fps, lens: lens == "ultraWide" ? "ultraWide" : "wide")
         format = info
         return info
+    }
+
+    /// Record and play at once, speech out of the loudspeaker, other audio (music) allowed to keep playing.
+    static func configureAudioSession() {
+        let a = AVAudioSession.sharedInstance()
+        try? a.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
+        try? a.setActive(true)
     }
 
     func stop() {

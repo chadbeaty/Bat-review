@@ -16,6 +16,7 @@ public class GapperCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stopRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lockFocus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteRecording", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
     ]
 
     private let engine = CaptureEngine()
@@ -23,6 +24,8 @@ public class GapperCapturePlugin: CAPPlugin, CAPBridgedPlugin {
     private var timer: Timer?
     private var ticks = 0
     private var lastChecks: [SetupCheck] = []
+    /// The phone's own voice: it keeps talking out loud while the camera and microphone record.
+    private let synth = AVSpeechSynthesizer()
 
     // MARK: - Methods
 
@@ -101,6 +104,20 @@ public class GapperCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         try? FileManager.default.removeItem(at: url)
         try? FileManager.default.removeItem(at: url.deletingPathExtension().appendingPathExtension("json"))
         call.resolve()
+    }
+
+    /// Says text out loud through the speaker (setup tips, swing confirmations, results). A new line cuts off the last.
+    @objc func speak(_ call: CAPPluginCall) {
+        guard let text = call.getString("text"), !text.isEmpty else { return call.reject("text missing") }
+        DispatchQueue.main.async {
+            CaptureEngine.configureAudioSession()
+            if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
+            let u = AVSpeechUtterance(string: text)
+            u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
+            u.voice = AVSpeechSynthesisVoice(language: Locale.preferredLanguages.first?.hasPrefix("en") == true ? Locale.preferredLanguages.first : "en-US")
+            self.synth.speak(u)
+            call.resolve()
+        }
     }
 
     // MARK: - Preview and live checks

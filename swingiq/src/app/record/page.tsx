@@ -11,7 +11,9 @@ import { Strobe } from "@/components/viz/SwingFigures";
 import { SOFTBALL_11, SOFTBALL_12 } from "@/engine/ballflight";
 import type { CameraView } from "@/engine/types";
 import { analyzeVideo, MAX_VIDEO_SECONDS, VideoFormatError, type VideoAnalysisResult } from "@/live/videoAnalyzer";
+import { sessionSpeech } from "@/native/announce";
 import { nativeCapture, type GapperCapturePlugin, type NativeRecording } from "@/native/capture";
+import { speak } from "@/native/speak";
 import { compactPose, db, uid } from "@/lib/store/db";
 import type { Bat, Session, SwingRecord } from "@/lib/store/types";
 
@@ -147,6 +149,8 @@ export default function RecordPage() {
         }
       }
       setSaved({ result, swings: records });
+      // Filmed with Gapper's camera: the phone is on a stand facing the hitter, so read the numbers out loud.
+      if (native) speak(sessionSpeech(result.swings.map((s) => s.analysis.metrics)), settings);
       setStage("done");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
@@ -202,7 +206,7 @@ export default function RecordPage() {
     <div className="animate-rise pb-8">
       <PageTitle title="Record a swing" pillar="record" sub="Film it or upload it. Gapper goes through every frame for the most accurate read." />
 
-      {stage === "camera" && cam && <NativeCapture plugin={cam} onDone={onNativeDone} onCancel={() => setStage("choose")} />}
+      {stage === "camera" && cam && <NativeCapture plugin={cam} onDone={onNativeDone} onCancel={() => setStage("choose")} say={(t) => speak(t, settings)} />}
 
       {stage === "choose" && (
         <>
