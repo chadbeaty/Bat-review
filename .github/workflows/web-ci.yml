@@ -41,7 +41,9 @@ jobs:
 
   e2e:
     name: Browser tests against local Supabase
-    runs-on: ubuntu-latest
+    # Pinned: GitHub moved ubuntu-latest to 26.04, where Playwright 1.56 (this app's version) can't install Chromium.
+    # Move back to ubuntu-latest when web/ upgrades Playwright to a release that supports 26.04.
+    runs-on: ubuntu-24.04
     needs: checks
     steps:
       - uses: actions/checkout@v4
