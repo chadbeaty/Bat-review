@@ -23,6 +23,7 @@ and the plugin is available. In any browser it returns null and the Record page 
 | `stopRecording()` | — | `NativeRecording { url, path, durationS, meta }` | `url` is loadable by the web view; `meta` is the sidecar. A `.json` copy is written next to the `.mov`. |
 | `lockFocus(o)` | `{ x, y }` 0–1 | — | Focus on a point (e.g. the plate). |
 | `deleteRecording(o)` | `{ path }` | — | Only files in Gapper's temp folder. |
+| `speak(o)` | `{ text }` | — | Says it out loud through the loudspeaker (AVSpeechSynthesizer), even while recording. Used for setup tips, swing confirmations and results because the back camera faces the hitter, so the screen faces away. Wording lives in `src/native/announce.ts`. Optional: older app builds lack it and the web voice is used instead. Never called during a swing (the recording's sound times contact). |
 
 ## Events
 

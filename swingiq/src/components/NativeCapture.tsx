@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui";
+import { SWING_CONFIRM_DELAY_MS, setupAnnouncement } from "@/native/announce";
 import type { GapperCapturePlugin, NativeRecording, PreviewState, SetupCheck } from "@/native/capture";
 
 /**
@@ -9,22 +10,52 @@ import type { GapperCapturePlugin, NativeRecording, PreviewState, SetupCheck } f
  * (the page goes see-through while it's open); this component is the overlay: the setup assistant with live checks,
  * the framing guide, and Record / Stop. The video comes back real speed at 240 fps with every frame's true time.
  */
-export function NativeCapture({ plugin, onDone, onCancel }: { plugin: GapperCapturePlugin; onDone: (r: NativeRecording) => void; onCancel: () => void }) {
+export function NativeCapture({
+  plugin,
+  onDone,
+  onCancel,
+  say,
+}: {
+  plugin: GapperCapturePlugin;
+  onDone: (r: NativeRecording) => void;
+  onCancel: () => void;
+  /** Speaks out loud (the back camera faces the hitter, so the screen faces away). Silent when voice is off. */
+  say?: (text: string) => void;
+}) {
   const [state, setState] = useState<PreviewState | null>(null);
   const [phase, setPhase] = useState<"setup" | "recording" | "saving">("setup");
   const [marks, setMarks] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const startedAt = useRef(0);
+  const phaseRef = useRef(phase);
+  const sayRef = useRef(say);
+  useEffect(() => {
+    phaseRef.current = phase;
+    sayRef.current = say;
+  }, [phase, say]);
+  const lastSpoken = useRef<string | null>(null);
+  const lastSpokenAt = useRef(0);
+  const swingCount = useRef(0);
+  const timers = useRef<number[]>([]);
 
   useEffect(() => {
     let alive = true;
     const subs: { remove: () => Promise<void> }[] = [];
+    const pending = timers.current;
     document.documentElement.classList.add("native-camera");
     (async () => {
       try {
         subs.push(await plugin.addListener("previewState", (s) => alive && setState(s)));
-        subs.push(await plugin.addListener("swingMark", () => alive && setMarks((n) => n + 1)));
+        subs.push(
+          await plugin.addListener("swingMark", () => {
+            if (!alive) return;
+            setMarks((n) => n + 1);
+            const n = ++swingCount.current;
+            // Confirm after the swing is over: the recording's sound times contact, so never talk over a swing.
+            timers.current.push(window.setTimeout(() => phaseRef.current === "recording" && sayRef.current?.(`Got it. Swing ${n}.`), SWING_CONFIRM_DELAY_MS));
+          }),
+        );
         const s = await plugin.startPreview({ fps: 240, orientation: "landscape", maxExposureS: 1 / 1000, lens: "wide" });
         if (alive) setState(s);
       } catch (e) {
@@ -35,9 +66,21 @@ export function NativeCapture({ plugin, onDone, onCancel }: { plugin: GapperCapt
       alive = false;
       document.documentElement.classList.remove("native-camera");
       subs.forEach((s) => s.remove().catch(() => {}));
+      pending.forEach((t) => clearTimeout(t));
       plugin.stopPreview().catch(() => {});
     };
   }, [plugin]);
+
+  // Setup tips out loud: only when the main problem changes (or everything turns green), at most every 4 seconds,
+  // and never once recording has started.
+  useEffect(() => {
+    if (phase !== "setup" || !state) return;
+    const text = setupAnnouncement(state.checks, lastSpoken.current);
+    if (!text || Date.now() - lastSpokenAt.current < 4000) return;
+    lastSpoken.current = text;
+    lastSpokenAt.current = Date.now();
+    sayRef.current?.(text);
+  }, [state, phase]);
 
   useEffect(() => {
     if (phase !== "recording") return;
@@ -54,7 +97,9 @@ export function NativeCapture({ plugin, onDone, onCancel }: { plugin: GapperCapt
       await plugin.startRecording();
       startedAt.current = Date.now();
       setMarks(0);
+      swingCount.current = 0;
       setPhase("recording");
+      sayRef.current?.("Recording. Swing away.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't start recording.");
     }
@@ -62,6 +107,8 @@ export function NativeCapture({ plugin, onDone, onCancel }: { plugin: GapperCapt
 
   async function stop() {
     setPhase("saving");
+    timers.current.forEach((t) => clearTimeout(t));
+    sayRef.current?.("Got it. Working out your numbers.");
     try {
       onDone(await plugin.stopRecording());
     } catch (e) {
