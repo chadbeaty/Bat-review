@@ -80,14 +80,30 @@ async function overpass(lat: number, lon: number, radiusMiles: number, kinds: Pl
   const r = Math.round(Math.min(radiusMiles, 10) * MILE);
   const parts = kinds.flatMap((k) => OSM_FILTERS[k].map((f) => `nwr${f}["name"](around:${r},${lat},${lon});`));
   const query = `[out:json][timeout:15];(${parts.join("")});out center tags 600;`;
-  const url = `${env.OVERPASS_URL}?data=${encodeURIComponent(query)}`;
-  const res = await fetch(url, {
-    headers: { "user-agent": "Sidequest/0.1 (family activity app; beta)" },
-    next: { revalidate: 86400 },
-    signal: AbortSignal.timeout(16_000),
-  });
-  if (!res.ok) throw new Error(`overpass ${res.status}`);
-  const body = (await res.json()) as { elements: OsmEl[] };
+  // The public Overpass servers are run by volunteers and get busy; try the configured one, then two mirrors.
+  const endpoints = [...new Set([env.OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"])];
+  let body: { elements: OsmEl[] } | null = null;
+  const errors: string[] = [];
+  for (const endpoint of endpoints) {
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "user-agent": "Sidequest/0.1 (family activity app; beta)", accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.timeout(12_000),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        errors.push(`${new URL(endpoint).host} ${res.status}`);
+        continue;
+      }
+      body = (await res.json()) as { elements: OsmEl[] };
+      break;
+    } catch (e) {
+      errors.push(`${new URL(endpoint).host} ${e instanceof Error ? e.name : "error"}`);
+    }
+  }
+  if (!body) throw new Error(`overpass unavailable: ${errors.join("; ")}`);
   const byKind: PlacesResult["byKind"] = {};
   const seen = new Set<string>();
   for (const el of body.elements ?? []) {
