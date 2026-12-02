@@ -119,6 +119,16 @@ export function useBrain() {
       }
       const dest = destinationFor(d.item);
       const built = buildFromProposal(d.item, { householdId: snap.household.id, me, partner, lists: snap.lists, entryId: entry.id }, dest);
+      if (dest === "shopping_items") {
+        // Already on that list and not bought yet: keep one line. Undo leaves the existing item alone.
+        const r = built.row as { list_id?: string; name?: string };
+        const same = snap.items.find((i) => !i.purchased && i.list_id === r.list_id && i.name.trim().toLowerCase() === (r.name ?? "").trim().toLowerCase());
+        if (same) {
+          update("ai_actions", d.action, { status: "applied", target_id: null, destination: dest, decided_by: me.user_id, decided_at: now, proposal: d.item });
+          titles.push(`${d.item.title} (already on the list)`);
+          continue;
+        }
+      }
       const row = insert(built.table, built.row as never) as { id: string };
       update("ai_actions", d.action, { status: "applied", target_id: row.id, destination: dest, decided_by: me.user_id, decided_at: now, proposal: d.item });
       titles.push(d.item.title);

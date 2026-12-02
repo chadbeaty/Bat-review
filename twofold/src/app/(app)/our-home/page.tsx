@@ -152,15 +152,26 @@ function Shopping() {
       .map((s) => s.trim())
       .filter(Boolean);
     if (!names.length || !list) return;
+    let added = 0;
+    const already: string[] = [];
     for (const raw of names.slice(0, 30)) {
-      const name = raw[0].toUpperCase() + raw.slice(1);
+      const name = (raw[0].toUpperCase() + raw.slice(1)).slice(0, 120);
       const aisle = aisleFor(raw) ?? "other";
       // If this list is the general one, send things to where they belong (detergent to Household).
       const target = list.kind === "groceries" && listForAisle(aisle) === "household" ? (snap.lists.find((l) => l.kind === "household") ?? list) : list;
-      insert("shopping_items", { list_id: target.id, name: name.slice(0, 120), aisle });
+      // No duplicates: something already on the list stays one line; something in the cart goes back on the list.
+      const same = snap.items.find((i) => i.list_id === target.id && i.name.trim().toLowerCase() === name.toLowerCase());
+      if (same && !same.purchased) {
+        already.push(same.name);
+        continue;
+      }
+      if (same) update("shopping_items", same, { purchased: false, purchased_at: null, purchased_by: null });
+      else insert("shopping_items", { list_id: target.id, name, aisle });
+      added++;
     }
     setText("");
-    if (names.length > 1) toast({ text: `Added ${names.length} things.`, tone: "ok" });
+    if (already.length) toast({ text: `${already.join(", ")} ${already.length > 1 ? "are" : "is"} already on the list.`, tone: "ok" });
+    else if (added > 1) toast({ text: `Added ${added} things.`, tone: "ok" });
   }
 
   return (

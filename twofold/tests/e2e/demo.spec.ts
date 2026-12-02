@@ -51,17 +51,28 @@ test("tasks complete and undo; shopping adds by aisle and checks off", async ({ 
   await page.getByLabel("Add a task").press("Enter");
   const row = page.getByTestId("task-row").filter({ hasText: "Replace the porch light bulb" });
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /Complete Replace the porch light bulb/ }).click();
+  await row.getByRole("checkbox", { name: /Complete Replace the porch light bulb/ }).click();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(row.getByRole("button", { name: /Complete Replace the porch light bulb/ })).toBeVisible();
+  await expect(row.getByRole("checkbox", { name: /Complete Replace the porch light bulb/ })).toBeVisible();
 
   await page.goto("/our-home?tab=shopping");
-  await page.getByLabel("Add to the list").fill("bananas, dish soap");
+  await page.getByLabel("Add to the list").fill("mangoes, dish soap");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  const bananas = page.getByTestId("shopping-row").filter({ hasText: "Bananas" });
-  await expect(bananas).toBeVisible();
-  await bananas.getByRole("button", { name: /Got Bananas/ }).click();
-  await expect(page.getByTestId("shopping-row").filter({ hasText: "Bananas" }).getByRole("button", { name: /Put back Bananas/ })).toBeVisible();
+  const mangoes = page.getByTestId("shopping-row").filter({ hasText: "Mangoes" });
+  await expect(mangoes).toBeVisible();
+  // Dish soap goes to the Household list, not Groceries.
+  await expect(page.getByTestId("shopping-row").filter({ hasText: "Dish soap" })).toHaveCount(0);
+  await mangoes.getByRole("checkbox", { name: /Got Mangoes/ }).click();
+  await expect(mangoes).toHaveCount(0);
+  await page.getByRole("button", { name: /In the cart/ }).click();
+  await expect(page.getByRole("checkbox", { name: /Put back Mangoes/ })).toBeVisible();
+
+  // Something already on the list isn't added twice.
+  const before = await page.getByTestId("shopping-row").filter({ hasText: /^Bananas/ }).count();
+  await page.getByLabel("Add to the list").fill("bananas");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Bananas is already on the list.")).toBeVisible();
+  expect(await page.getByTestId("shopping-row").filter({ hasText: /^Bananas/ }).count()).toBe(before);
 });
 
 test("two tabs as two partners stay in sync live", async ({ context }) => {

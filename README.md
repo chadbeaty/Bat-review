@@ -5,6 +5,7 @@ This repository holds five projects:
 - **`swingiq/`**: Gapper (formerly SwingIQ Live), swing analytics built for adult slow-pitch softball, from a phone on a tripod (Next.js, MediaPipe on device, Supabase). Start with `swingiq/README.md` and `swingiq/docs/ARCHITECTURE.md`.
 - **`agedtakes/`**: AGED TAKES, an evidence-backed public accountability archive of what influential people said, what they did, and how their claims held up (Next.js, Supabase, Claude API, Resend). Self-contained; start with `agedtakes/README.md`.
 - **`sidequest/`**: Sidequest, a mobile-first family activity app: press "I'M BORED. FIX IT.", get three personalized quests (Next.js, on-device recommendation engine, Supabase, optional Claude). Start with `sidequest/README.md`.
+- **`twofold/`**: TwoFold, a shared household brain for couples: say what's going on and it becomes tasks, lists, reminders and plans you both see live (Next.js, Supabase with RLS and Realtime, optional OpenAI, PWA). Start with `twofold/README.md`.
 - **`web/`**: the nationwide used slow-pitch equipment marketplace (Next.js, Supabase, and Stripe Connect and Shippo to come). Start with `web/README.md`.
 - **The root folder**: Barrel Talk, the static bat research site described below. Its researched catalog (`data/bats.json`) seeds the marketplace's product database.
 
