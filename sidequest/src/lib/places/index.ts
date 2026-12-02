@@ -16,6 +16,7 @@ export type PlacesResult = { byKind: Partial<Record<PlaceKind, VerifiedPlace[]>>
 const MILE = 1609.34;
 const PER_KIND = 10;
 const cache = new Map<string, { at: number; value: PlacesResult }>();
+const failures = new Map<string, number>();
 const DAY = 86_400_000;
 
 export function distanceMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -85,7 +86,7 @@ async function overpass(lat: number, lon: number, radiusMiles: number, kinds: Pl
   const parts = kinds.flatMap((k) => OSM_FILTERS[k].map((f) => `nwr${f}["name"];`));
   const query = `[out:json][timeout:20][bbox:${bbox}];(${parts.join("")});out center tags 600;`;
   // The public Overpass servers are run by volunteers and get busy; try the configured one, then two mirrors.
-  const endpoints = [...new Set([env.OVERPASS_URL, "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"])];
+  const endpoints = [...new Set([env.OVERPASS_URL, "https://overpass.kumi.systems/api/interpreter"])];
   let body: { elements: OsmEl[] } | null = null;
   const errors: string[] = [];
   for (const endpoint of endpoints) {
@@ -292,14 +293,22 @@ export async function findPlaces(lat: number, lon: number, radiusMiles: number, 
   const key = `${env.PLACES_PROVIDER}:${lat.toFixed(2)},${lon.toFixed(2)}:${radiusMiles}:${[...wanted].sort().join(",")}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < DAY) return hit.value;
+  // Don't hammer a provider that just failed for this spot: remember the failure for 30 minutes.
+  const failedAt = failures.get(key);
+  if (failedAt && Date.now() - failedAt < 30 * 60_000) throw new Error("places provider recently unavailable");
   // A Geoapify key (free plan: 3,000 lookups/day, OpenStreetMap data) is used whenever it's set, since the public
   // Overpass servers often refuse or time out from cloud hosts.
-  const value =
+  const value = await (
     env.PLACES_PROVIDER === "google" && env.GOOGLE_PLACES_API_KEY
-      ? await google(lat, lon, radiusMiles, wanted)
+      ? google(lat, lon, radiusMiles, wanted)
       : env.GEOAPIFY_API_KEY && env.PLACES_PROVIDER !== "google"
-        ? await geoapify(lat, lon, radiusMiles, wanted)
-        : await overpass(lat, lon, radiusMiles, wanted);
+        ? geoapify(lat, lon, radiusMiles, wanted)
+        : overpass(lat, lon, radiusMiles, wanted)
+  ).catch((e: unknown) => {
+    failures.set(key, Date.now());
+    if (failures.size > 500) failures.delete(failures.keys().next().value!);
+    throw e;
+  });
   // Picnic quests can use any named park when there's no mapped picnic site.
   if (wanted.includes("picnic") && !value.byKind.picnic?.length && value.byKind.park?.length) value.byKind.picnic = value.byKind.park.map((p) => ({ ...p, kind: "picnic" as const }));
   cache.set(key, { at: Date.now(), value });
