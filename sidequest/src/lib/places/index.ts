@@ -77,9 +77,13 @@ function osmAddress(t: Record<string, string>): string | undefined {
 }
 
 async function overpass(lat: number, lon: number, radiusMiles: number, kinds: PlaceKind[]): Promise<PlacesResult> {
-  const r = Math.round(Math.min(radiusMiles, 10) * MILE);
-  const parts = kinds.flatMap((k) => OSM_FILTERS[k].map((f) => `nwr${f}["name"](around:${r},${lat},${lon});`));
-  const query = `[out:json][timeout:15];(${parts.join("")});out center tags 600;`;
+  // A bounding box is far cheaper for Overpass than "around"; distance is filtered exactly afterwards.
+  const miles = Math.min(radiusMiles, 10);
+  const dLat = miles / 69;
+  const dLon = miles / (69 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const bbox = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map((n) => n.toFixed(4)).join(",");
+  const parts = kinds.flatMap((k) => OSM_FILTERS[k].map((f) => `nwr${f}["name"];`));
+  const query = `[out:json][timeout:20][bbox:${bbox}];(${parts.join("")});out center tags 600;`;
   // The public Overpass servers are run by volunteers and get busy; try the configured one, then two mirrors.
   const endpoints = [...new Set([env.OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"])];
   let body: { elements: OsmEl[] } | null = null;
@@ -90,7 +94,7 @@ async function overpass(lat: number, lon: number, radiusMiles: number, kinds: Pl
         method: "POST",
         headers: { "user-agent": "Sidequest/0.1 (family activity app; beta)", accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
         body: `data=${encodeURIComponent(query)}`,
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(endpoint === env.OVERPASS_URL ? 20_000 : 12_000),
         cache: "no-store",
       });
       if (!res.ok) {
@@ -113,6 +117,8 @@ async function overpass(lat: number, lon: number, radiusMiles: number, kinds: Pl
     const plon = el.lon ?? el.center?.lon;
     if (!kind || !kinds.includes(kind) || plat === undefined || plon === undefined || !t.name) continue;
     if (t.access === "private" || t.access === "no") continue;
+    const miles2 = distanceMiles(lat, lon, plat, plon);
+    if (miles2 > Math.min(radiusMiles, 10)) continue;
     const dedupe = `${kind}:${t.name.toLowerCase()}`;
     if (seen.has(dedupe)) continue;
     seen.add(dedupe);
@@ -122,7 +128,7 @@ async function overpass(lat: number, lon: number, radiusMiles: number, kinds: Pl
       kind,
       lat: plat,
       lon: plon,
-      distanceMiles: Math.round(distanceMiles(lat, lon, plat, plon) * 10) / 10,
+      distanceMiles: Math.round(miles2 * 10) / 10,
       address: osmAddress(t),
       openingHours: t.opening_hours?.slice(0, 240),
       website: safeUrl(t.website ?? t["contact:website"]),

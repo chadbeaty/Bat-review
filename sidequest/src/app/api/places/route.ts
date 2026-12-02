@@ -15,6 +15,8 @@ const Q = z.object({
     .transform((s) => s.split(",").filter((k) => (PLACE_KINDS as readonly string[]).includes(k)) as (typeof PLACE_KINDS)[number][]),
 });
 
+export const maxDuration = 60;
+
 /** Verified nearby places. `available: false` tells the app to label place quests as ideas instead. */
 export async function GET(req: NextRequest) {
   if (!features.places) return Response.json({ available: false, byKind: {} });

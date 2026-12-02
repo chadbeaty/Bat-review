@@ -35,7 +35,9 @@ describe("places from OpenStreetMap", () => {
     expect(r.byKind.library?.[0]).toMatchObject({ name: "Main Library", fee: "free", website: "https://example.org/library" });
     // The query asks only for named places within the radius.
     const init = (fetchMock.mock.calls as unknown[][])[0][1] as RequestInit;
-    expect(decodeURIComponent(String(init.body))).toContain('["name"](around:8047,41.88,-87.63)');
+    const q = decodeURIComponent(String(init.body));
+    expect(q).toContain("[bbox:41.8075,-87.7273,41.9525,-87.5327]");
+    expect(q).toContain('nwr["leisure"="playground"]["name"];');
   });
 });
 
