@@ -1,0 +1,222 @@
+@import "tailwindcss";
+
+/*
+  SIDEQUEST — "Patch & Dare"
+  Every quest a family finishes becomes an embroidered patch on their Quest Jacket. The app borrows from trail
+  jackets and merit patches (stitched edges, twill, chunky soft-serif lettering) and from arcade cabinets (one big
+  persimmon button you can't not press). Warm oat paper, deep pine ink, persimmon for the one action that matters,
+  marigold / lagoon / blush / plum for categories. Type: Caprasimo for the big, friendly display words; Albert Sans
+  for everything you read. See docs/DESIGN.md.
+*/
+@theme {
+  --color-oat: #f7efe3;
+  --color-oat-2: #efe3d0;
+  --color-oat-3: #e2d2b8;
+  --color-cream: #fffaf2;
+  --color-pine: #14342b;
+  --color-pine-2: #2f5047;
+  --color-pine-3: #62796f;
+  --color-pine-ink: #0d241d;
+  --color-persimmon: #ff5a2c;
+  --color-persimmon-2: #ff7a52;
+  --color-persimmon-deep: #c8401a;
+  --color-marigold: #ffb627;
+  --color-marigold-deep: #c98500;
+  --color-lagoon: #1c9a91;
+  --color-lagoon-deep: #10645e;
+  --color-blush: #f5c3b1;
+  --color-blush-deep: #c9735a;
+  --color-plum: #4a2340;
+  --color-plum-2: #6e3a61;
+
+  --font-display: var(--font-caprasimo), "Cooper Black", Georgia, serif;
+  --font-sans: var(--font-albert), ui-sans-serif, sans-serif;
+
+  --radius-card: 28px;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--color-oat);
+  color: var(--color-pine);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  /* Twill: the faint diagonal weave of a jacket. */
+  background-image: repeating-linear-gradient(135deg, rgb(20 52 43 / 0.018) 0 2px, transparent 2px 6px);
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Stitching: the dashed inner edge every patch and card carries. */
+.stitch {
+  position: relative;
+}
+.stitch::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1.5px dashed var(--stitch, rgb(20 52 43 / 0.28));
+  border-radius: calc(var(--r, 28px) - 7px);
+  pointer-events: none;
+}
+
+/* The arcade button. A hard bottom edge you press down into. */
+.dome {
+  background: var(--color-persimmon);
+  color: var(--color-cream);
+  box-shadow:
+    0 9px 0 var(--color-persimmon-deep),
+    0 9px 0 1.5px var(--color-pine);
+  border: 1.5px solid var(--color-pine);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+.dome:active,
+.dome[data-pressed="true"] {
+  transform: translateY(7px);
+  box-shadow:
+    0 2px 0 var(--color-persimmon-deep),
+    0 2px 0 1.5px var(--color-pine);
+}
+
+.chip {
+  border: 1.5px solid rgb(20 52 43 / 0.18);
+  background: var(--color-cream);
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms var(--ease-spring);
+}
+.chip[aria-pressed="true"],
+.chip[aria-checked="true"],
+.chip[data-on="true"] {
+  background: var(--color-pine);
+  color: var(--color-cream);
+  border-color: var(--color-pine);
+}
+.chip:active {
+  transform: scale(0.95);
+}
+
+/* Cards being dealt from the deck. */
+@keyframes deal {
+  0% {
+    transform: translateY(40px) rotate(var(--tilt, -4deg)) scale(0.94);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.deal-in {
+  animation: deal 520ms var(--ease-spring) both;
+}
+
+@keyframes shuffle {
+  0%,
+  100% {
+    transform: translateX(0) rotate(var(--r0));
+  }
+  50% {
+    transform: translateX(var(--dx)) rotate(var(--r1));
+  }
+}
+.shuffling {
+  animation: shuffle 420ms ease-in-out infinite;
+}
+
+@keyframes stamp {
+  0% {
+    transform: scale(2.2) rotate(-18deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(0.92) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+.stamp-in {
+  animation: stamp 600ms var(--ease-spring) both;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.sheet-in {
+  animation: rise 280ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.fade-in {
+  animation: fade 200ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal-in,
+  .shuffling,
+  .stamp-in,
+  .sheet-in,
+  .fade-in {
+    animation: none !important;
+  }
+  .dome,
+  .chip {
+    transition: none;
+  }
+}
+
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
