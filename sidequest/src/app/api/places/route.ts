@@ -15,6 +15,8 @@ const Q = z.object({
     .transform((s) => s.split(",").filter((k) => (PLACE_KINDS as readonly string[]).includes(k)) as (typeof PLACE_KINDS)[number][]),
 });
 
+export const maxDuration = 60;
+
 /** Verified nearby places. `available: false` tells the app to label place quests as ideas instead. */
 export async function GET(req: NextRequest) {
   if (!features.places) return Response.json({ available: false, byKind: {} });
@@ -25,7 +27,8 @@ export async function GET(req: NextRequest) {
     const r = await findPlaces(Math.round(q.data.lat * 100) / 100, Math.round(q.data.lon * 100) / 100, q.data.radius, q.data.kinds);
     return Response.json({ available: true, provider: r.provider, byKind: r.byKind }, { headers: { "cache-control": "private, max-age=3600" } });
   } catch (e) {
-    console.error("places failed", e);
-    return Response.json({ available: false, byKind: {} });
+    const reason = e instanceof Error ? e.message.slice(0, 200) : "unknown";
+    console.error("places failed", reason);
+    return Response.json({ available: false, byKind: {}, reason });
   }
 }

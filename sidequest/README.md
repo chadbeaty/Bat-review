@@ -19,7 +19,7 @@ Launch market: families with kids 2–10. Built to extend to couples, friends, s
 | Learning | `src/lib/history.ts` | Learns tag and category affinity from completed / saved / shared / started (+) and skipped / dismissed (−) quests and 4-question ratings, with a 30-day half-life. Shown to the family on the Jacket ("What I've learned about you"). |
 | Anti-repetition | engine | No repeat of a quest finished in the last 14 days (5 if they said "do it again"), dismissed in 30, skipped in 2; recently dealt quests and over-dealt categories pushed down; "Deal again" never repeats the hand. |
 | Weather Brain | `src/lib/weather/` | Open-Meteo, cached 30 min. Rain/storm/heat/cold change what's dealt and say why. |
-| Real places | `src/lib/places/` | OpenStreetMap (Overpass) by default, Google Places optional. Named places only, only the fields the map has (hours shown only if listed, labeled "check before you go"). No data → the quest is labeled an idea. Nothing is ever invented. |
+| Real places | `src/lib/places/` | OpenStreetMap data via Geoapify (free key, recommended) or the public Overpass servers (no key, but they often refuse or time out from Vercel); Google Places optional. Named places only, only the fields the map has (hours shown only if listed, labeled "check before you go"). No data → the quest is labeled an idea. Nothing is ever invented. |
 | AI quests | `src/lib/ai/`, `POST /api/quests/generate` | Optional. Provider abstraction, structured JSON output, strict schema check, safety rules, monthly allowance, cache, token + cost logging, library fallback on any failure. Sends ages, budget, time and likes; never names or location. |
 | Mission Mode | `src/app/mission/[key]` | Full-screen step-by-step, gear check, safety note, clock, resumable. Finish → patch → rating. |
 | Scavenger Hunt Builder | `src/lib/quests/hunt.ts`, `/hunt` | Instant, on-device. Read-aloud clues under 6, riddles 8+. Printable. Custom AI theme is a Plus feature. |
@@ -84,6 +84,7 @@ GitHub runs all of it on every change to `sidequest/` (`.github/workflows/sidequ
 | Needed for | Credential | Cost |
 | --- | --- | --- |
 | Beta with metrics | Supabase URL + anon key | Free plan (or Pro $25/mo) |
+| Real places, reliably | Geoapify API key (`GEOAPIFY_API_KEY`) | Free plan, 3,000 lookups/day |
 | AI quests | Anthropic API key | Per use only |
 | Better place hours (optional) | Google Places API key | Per use only |
 | Charging money | Stripe keys + Supabase service role key | Per transaction only |

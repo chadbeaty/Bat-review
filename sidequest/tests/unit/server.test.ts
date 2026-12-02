@@ -34,8 +34,10 @@ describe("places from OpenStreetMap", () => {
     expect(r.byKind.playground![1].address).toBeUndefined();
     expect(r.byKind.library?.[0]).toMatchObject({ name: "Main Library", fee: "free", website: "https://example.org/library" });
     // The query asks only for named places within the radius.
-    const url = decodeURIComponent(String((fetchMock.mock.calls as unknown[][])[0][0]));
-    expect(url).toContain('["name"](around:8047,41.88,-87.63)');
+    const init = (fetchMock.mock.calls as unknown[][])[0][1] as RequestInit;
+    const q = decodeURIComponent(String(init.body));
+    expect(q).toContain("[bbox:41.8075,-87.7273,41.9525,-87.5327]");
+    expect(q).toContain('nwr["leisure"="playground"]["name"];');
   });
 });
 
@@ -116,5 +118,29 @@ describe("Stripe webhook signatures", () => {
     expect(verifyStripeSignature(payload + " ", `t=${t},v1=${sig}`, secret)).toBe(false);
     expect(verifyStripeSignature(payload, `t=${t - 1000},v1=${sig}`, secret)).toBe(false);
     expect(verifyStripeSignature(payload, null, secret)).toBe(false);
+  });
+});
+
+describe("places from Geoapify", () => {
+  it("maps Geoapify results to verified places without adding anything", async () => {
+    vi.resetModules();
+    vi.stubEnv("GEOAPIFY_API_KEY", "test-key");
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        features: [
+          { properties: { name: "Maple Playground", lat: 41.881, lon: -87.631, address_line2: "10 Elm St, Chicago", place_id: "abc", datasource: { raw: { osm_type: "w", osm_id: 42 } } } },
+          { properties: { lat: 41.882, lon: -87.632 } },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { findPlaces: find } = await import("@/lib/places");
+    const r = await find(41.88, -87.63, 5, ["playground"]);
+    expect(r.provider).toBe("geoapify");
+    expect(r.byKind.playground).toHaveLength(1);
+    expect(r.byKind.playground![0]).toMatchObject({ name: "Maple Playground", address: "10 Elm St, Chicago", sourceUrl: "https://www.openstreetmap.org/way/42" });
+    expect(r.byKind.playground![0].openingHours).toBeUndefined();
+    expect(String((fetchMock.mock.calls as unknown[][])[0][0])).toContain("categories=leisure.playground");
+    vi.unstubAllEnvs();
   });
 });
