@@ -39,6 +39,8 @@ export type Task = Soft & {
   source_entry_id: string | null;
 };
 
+export type TaskComment = Soft & { id: string; household_id: string; task_id: string; body: string };
+
 export type ShoppingList = Soft & { id: string; household_id: string; name: string; kind: ListKind; position: number };
 export type ShoppingItem = Soft & {
   id: string;
@@ -123,6 +125,7 @@ export type Tables = {
   household_preferences: HouseholdPrefs;
   household_member_preferences: MemberPrefs;
   tasks: Task;
+  task_comments: TaskComment;
   shopping_lists: ShoppingList;
   shopping_items: ShoppingItem;
   reminders: Reminder;
@@ -142,6 +145,7 @@ export const KEYS: Record<TableName, string[]> = {
   household_preferences: ["household_id"],
   household_member_preferences: ["household_id", "user_id"],
   tasks: ["id"],
+  task_comments: ["id"],
   shopping_lists: ["id"],
   shopping_items: ["id"],
   reminders: ["id"],
@@ -165,6 +169,7 @@ export type Snapshot = {
   lists: ShoppingList[];
   items: ShoppingItem[];
   tasks: Task[];
+  comments: TaskComment[];
   reminders: Reminder[];
   notes: Note[];
   entries: BrainEntry[];
@@ -180,6 +185,7 @@ export const FIELD: Partial<Record<TableName, keyof Snapshot>> = {
   shopping_lists: "lists",
   shopping_items: "items",
   tasks: "tasks",
+  task_comments: "comments",
   reminders: "reminders",
   notes: "notes",
   brain_entries: "entries",

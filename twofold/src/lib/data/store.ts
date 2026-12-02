@@ -35,6 +35,7 @@ export const LIVE_TABLES: TableName[] = [
   "household_people",
   "household_preferences",
   "tasks",
+  "task_comments",
   "shopping_lists",
   "shopping_items",
   "reminders",

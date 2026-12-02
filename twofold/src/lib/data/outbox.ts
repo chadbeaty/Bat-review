@@ -7,7 +7,7 @@ import type { TableName } from "./types";
 
 export type Op =
   | { opId: string; kind: "insert"; table: TableName; row: Record<string, unknown>; at: number }
-  | { opId: string; kind: "update"; table: TableName; match: Record<string, string>; patch: Record<string, unknown>; at: number };
+  | { opId: string; kind: "update"; table: TableName; match: Record<string, string>; patch: Record<string, unknown>; at: number; base?: Record<string, unknown> };
 
 export class Outbox {
   private ops: Op[];

@@ -84,7 +84,7 @@ export class LocalStore implements Store {
   }
 
   async load(): Promise<Snapshot> {
-    const db = read();
+    const db = this.ensure(read());
     const live = <T extends TableName>(t: T) => this.visible(t, db[t]).filter((r) => !("deleted_at" in r) || !(r as { deleted_at: string | null }).deleted_at);
     return {
       household: db.households[0],
@@ -95,6 +95,7 @@ export class LocalStore implements Store {
       lists: live("shopping_lists"),
       items: live("shopping_items"),
       tasks: live("tasks"),
+      comments: live("task_comments"),
       reminders: live("reminders"),
       notes: live("notes"),
       entries: live("brain_entries").sort((a, b) => b.created_at.localeCompare(a.created_at)),
@@ -106,6 +107,11 @@ export class LocalStore implements Store {
 
   private emit(events: ChangeEvent[]) {
     this.channel?.postMessage(events);
+  }
+
+  private ensure(db: DemoDb) {
+    db.task_comments ??= [];
+    return db;
   }
 
   private sideEffects(db: DemoDb, table: TableName, before: Record<string, unknown> | null, after: Record<string, unknown>): ChangeEvent[] {
@@ -134,7 +140,7 @@ export class LocalStore implements Store {
   }
 
   async insert<T extends TableName>(table: T, row: Tables[T]): Promise<void> {
-    const db = read();
+    const db = this.ensure(read());
     const rows = db[table] as Tables[T][];
     const key = KEYS[table];
     if (rows.some((r) => key.every((k) => (r as Record<string, unknown>)[k] === (row as Record<string, unknown>)[k]))) return;
@@ -145,7 +151,7 @@ export class LocalStore implements Store {
   }
 
   async update<T extends TableName>(table: T, match: Record<string, string>, patch: Partial<Tables[T]>): Promise<void> {
-    const db = read();
+    const db = this.ensure(read());
     const rows = db[table] as Record<string, unknown>[];
     const i = rows.findIndex((r) => matches(r, match));
     if (i < 0) throw new StoreError("That item no longer exists.", false);

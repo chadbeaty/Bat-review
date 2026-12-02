@@ -235,10 +235,30 @@ function item(partial: Partial<CaptureItem> & Pick<CaptureItem, "type" | "title"
   return { priority: "normal", confidence: 0.7, ...partial, needs, question: partial.question ?? (askOwner ? "Who's taking this one?" : null) };
 }
 
+/*
+  People run thoughts together: "we need milk and eggs, the water bill is due on the 15th, and remind me to call the
+  dentist". Split a sentence at a comma or "and" only where a new statement starts (a reminder, a "we"/"I", a bill,
+  a verb like call/book/pay, or a name doing something), so lists like "milk, eggs and bread" stay in one piece.
+*/
+const CLAUSE_START =
+  /^(?:remind|remember|don'?t forget|we\b|i\b|i'm|we're|someone|somebody|can you|could you|need to|have to|the\s+\w+(?:\s+\w+)?\s+(?:bill|is|are|needs?|has)\b|(?:call|book|schedule|pay|pick up|order|make|plan|cancel|renew|email|text|return|fix|clean|change|replace|sign up)\b|[A-Za-z]+\s+(?:has|is|needs|wants|will|should|'s|’s)\b)/i;
+
+function splitClauses(sentence: string): string[] {
+  const tokens = sentence.split(/(\s*,\s*(?:and\s+|then\s+|also\s+|plus\s+)?|\s+and\s+(?:then\s+|also\s+)?)/i);
+  const out: string[] = [];
+  for (let i = 0; i < tokens.length; i += 2) {
+    const part = tokens[i];
+    if (out.length && !CLAUSE_START.test(part.trim())) out[out.length - 1] += tokens[i - 1] + part;
+    else out.push(part);
+  }
+  return out.map((s) => s.trim().replace(/[,;]+$/, "")).filter(Boolean);
+}
+
 export function parseLocally(input: string, ctx: CaptureContext): CaptureResult {
   const sentences = input
     .replace(/\s+/g, " ")
     .split(/(?<=[.!?;])\s+|\n+|(?<=[a-z])\.\s*$/i)
+    .flatMap(splitClauses)
     .map((s) => s.trim().replace(/^[-•*]\s*/, ""))
     .filter((s) => s.replace(/[^a-z0-9]/gi, "").length > 1);
   const kidNames = (ctx.people ?? []).filter((p) => p.kind === "child").map((p) => p.name);

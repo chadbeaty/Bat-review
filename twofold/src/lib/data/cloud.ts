@@ -33,7 +33,7 @@ export class CloudStore implements Store {
   async load(): Promise<Snapshot> {
     const h = this.householdId;
     const q = this.sb;
-    const [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications] = await Promise.all([
+    const [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications, comments] = await Promise.all([
       q.from("households").select("*").eq("id", h).single(),
       q.from("household_members").select("*").eq("household_id", h).order("joined_at"),
       q.from("household_people").select("*").eq("household_id", h).is("deleted_at", null).order("created_at"),
@@ -47,8 +47,9 @@ export class CloudStore implements Store {
       q.from("brain_entries").select("*").eq("household_id", h).is("deleted_at", null).order("created_at", { ascending: false }).limit(40),
       q.from("activity_log").select("*").eq("household_id", h).order("created_at", { ascending: false }).limit(80),
       q.from("notifications").select("*").eq("user_id", this.userId).order("created_at", { ascending: false }).limit(30),
+      q.from("task_comments").select("*").eq("household_id", h).is("deleted_at", null).order("created_at", { ascending: false }).limit(300),
     ]);
-    const failed = [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications].find((r) => r.error);
+    const failed = [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications, comments].find((r) => r.error);
     if (failed?.error) throw toStoreError(failed.error, "Couldn't load your household.");
     const entryIds = (entries.data ?? []).map((e) => e.id);
     const actions = entryIds.length ? await q.from("ai_actions").select("*").in("entry_id", entryIds) : { data: [], error: null };
@@ -62,6 +63,7 @@ export class CloudStore implements Store {
       lists: lists.data ?? [],
       items: items.data ?? [],
       tasks: tasks.data ?? [],
+      comments: (comments.data ?? []).reverse(),
       reminders: reminders.data ?? [],
       notes: notes.data ?? [],
       entries: entries.data ?? [],

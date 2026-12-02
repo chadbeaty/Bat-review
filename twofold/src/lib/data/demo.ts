@@ -131,6 +131,10 @@ export function buildDemo(): DemoDb {
     household_preferences: [{ household_id: h, auto_organize_low_risk: false, ai_uses_household_context: true, briefing: "daily", updated_at: ago(90) }],
     household_member_preferences: [M, T].map((u) => withDefaults("household_member_preferences", { household_id: h, user_id: u }, u)),
     tasks,
+    task_comments: [
+      withDefaults("task_comments", { household_id: h, task_id: tasks[3].id, body: "The renewal notice is in the kitchen drawer.", ...by(M, 3) }, M),
+      withDefaults("task_comments", { household_id: h, task_id: tasks[3].id, body: "Got it, I'll do it online this weekend.", ...by(T, 2) }, T),
+    ],
     shopping_lists: lists,
     shopping_items: items,
     reminders,

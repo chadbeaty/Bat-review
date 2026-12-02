@@ -21,6 +21,7 @@ export function withDefaults<T extends TableName>(table: T, row: Partial<Tables[
       id, notes: null, category: "household", assignee_id: null, due_date: null, due_time: null, priority: "normal", recurrence: null,
       status: "open", completed_at: null, completed_by: null, related_person: null, estimated_cost: null, source_entry_id: null, ...soft,
     },
+    task_comments: { id, ...soft },
     shopping_lists: { id, kind: "other", position: 0, ...soft },
     shopping_items: {
       id, quantity: null, aisle: "other", notes: null, assignee_id: null, purchased: false, purchased_at: null, purchased_by: null,

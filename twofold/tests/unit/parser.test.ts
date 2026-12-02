@@ -143,6 +143,20 @@ describe("on-device Brain: everyday captures", () => {
     expect(items[2]).toMatchObject({ due_time: "16:00", recurrence: { weekdays: ["MO"] } });
   });
 
+  it("splits thoughts run together with commas, but keeps lists whole", () => {
+    const items = parse("We need milk and eggs, the water bill is due on the 15th, and remind me to call the dentist tomorrow");
+    expect(items.map((i) => [i.type, i.title])).toEqual([
+      ["shopping_item", "Milk"],
+      ["shopping_item", "Eggs"],
+      ["bill", "Water bill"],
+      ["task", "Call the dentist"],
+    ]);
+    expect(items[2].due_date).toBe("2026-12-15");
+    expect(items[3].due_date).toBe("2026-12-03");
+    expect(parse("Buy bread, butter and jam").map((i) => i.title)).toEqual(["Bread", "Butter", "Jam"]);
+    expect(parse("Iris has soccer Tuesday and Thursday at 5")).toHaveLength(1);
+  });
+
   it("never returns an empty title, and handles noise", () => {
     expect(parse("   ")).toEqual([]);
     for (const i of parse("hmm. ok. we need to sort out the garage at some point")) expect(i.title.length).toBeGreaterThan(0);
