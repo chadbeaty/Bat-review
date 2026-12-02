@@ -1,0 +1,204 @@
+import "server-only";
+import { env } from "../env";
+import { PLACE_KINDS, VerifiedPlaceSchema, type PlaceKind, type VerifiedPlace } from "../quests/types";
+
+/*
+  Real places, from real map data. Two providers behind one function:
+    - OpenStreetMap via the Overpass API (default): free, no key, community-maintained, fair-use limits.
+    - Google Places API (New), when GOOGLE_PLACES_API_KEY is set and PLACES_PROVIDER=google: paid per request,
+      better hours coverage.
+  Only named places come back, with exactly the fields the provider has. Nothing is filled in or guessed: no
+  invented hours, prices or addresses. Results are cached per ~1 km grid square for a day.
+*/
+
+export type PlacesResult = { byKind: Partial<Record<PlaceKind, VerifiedPlace[]>>; provider: string };
+
+const MILE = 1609.34;
+const PER_KIND = 10;
+const cache = new Map<string, { at: number; value: PlacesResult }>();
+const DAY = 86_400_000;
+
+export function distanceMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 3958.8;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function safeUrl(u?: string): string | undefined {
+  if (!u) return undefined;
+  try {
+    const url = new URL(u.startsWith("http") ? u : `https://${u}`);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString().slice(0, 400) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// ── OpenStreetMap ────────────────────────────────────────────────────────────────────────────────
+
+const OSM_FILTERS: Record<PlaceKind, string[]> = {
+  playground: ['["leisure"="playground"]'],
+  park: ['["leisure"="park"]'],
+  library: ['["amenity"="library"]'],
+  museum: ['["tourism"="museum"]'],
+  nature: ['["leisure"="nature_reserve"]'],
+  zoo: ['["tourism"="zoo"]', '["tourism"="aquarium"]'],
+  garden: ['["leisure"="garden"]["garden:type"="botanical"]', '["tourism"="attraction"]["garden:type"="botanical"]'],
+  picnic: ['["tourism"="picnic_site"]'],
+  ice_cream: ['["amenity"="ice_cream"]', '["shop"="ice_cream"]'],
+  bookstore: ['["shop"="books"]'],
+  beach: ['["natural"="beach"]'],
+};
+
+type OsmEl = { type: "node" | "way" | "relation"; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
+
+function classify(t: Record<string, string>): PlaceKind | null {
+  if (t.leisure === "playground") return "playground";
+  if (t.amenity === "library") return "library";
+  if (t.tourism === "museum") return "museum";
+  if (t.tourism === "zoo" || t.tourism === "aquarium") return "zoo";
+  if (t["garden:type"] === "botanical") return "garden";
+  if (t.leisure === "nature_reserve") return "nature";
+  if (t.tourism === "picnic_site") return "picnic";
+  if (t.amenity === "ice_cream" || t.shop === "ice_cream") return "ice_cream";
+  if (t.shop === "books") return "bookstore";
+  if (t.natural === "beach") return "beach";
+  if (t.leisure === "park") return "park";
+  return null;
+}
+
+function osmAddress(t: Record<string, string>): string | undefined {
+  const street = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
+  const parts = [street, t["addr:city"]].filter(Boolean);
+  return parts.length ? parts.join(", ").slice(0, 240) : undefined;
+}
+
+async function overpass(lat: number, lon: number, radiusMiles: number, kinds: PlaceKind[]): Promise<PlacesResult> {
+  const r = Math.round(Math.min(radiusMiles, 10) * MILE);
+  const parts = kinds.flatMap((k) => OSM_FILTERS[k].map((f) => `nwr${f}["name"](around:${r},${lat},${lon});`));
+  const query = `[out:json][timeout:15];(${parts.join("")});out center tags 600;`;
+  const url = `${env.OVERPASS_URL}?data=${encodeURIComponent(query)}`;
+  const res = await fetch(url, {
+    headers: { "user-agent": "Sidequest/0.1 (family activity app; beta)" },
+    next: { revalidate: 86400 },
+    signal: AbortSignal.timeout(16_000),
+  });
+  if (!res.ok) throw new Error(`overpass ${res.status}`);
+  const body = (await res.json()) as { elements: OsmEl[] };
+  const byKind: PlacesResult["byKind"] = {};
+  const seen = new Set<string>();
+  for (const el of body.elements ?? []) {
+    const t = el.tags ?? {};
+    const kind = classify(t);
+    const plat = el.lat ?? el.center?.lat;
+    const plon = el.lon ?? el.center?.lon;
+    if (!kind || !kinds.includes(kind) || plat === undefined || plon === undefined || !t.name) continue;
+    if (t.access === "private" || t.access === "no") continue;
+    const dedupe = `${kind}:${t.name.toLowerCase()}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    const place = VerifiedPlaceSchema.safeParse({
+      id: `osm-${el.type}-${el.id}`,
+      name: t.name.slice(0, 160),
+      kind,
+      lat: plat,
+      lon: plon,
+      distanceMiles: Math.round(distanceMiles(lat, lon, plat, plon) * 10) / 10,
+      address: osmAddress(t),
+      openingHours: t.opening_hours?.slice(0, 240),
+      website: safeUrl(t.website ?? t["contact:website"]),
+      fee: t.fee === "no" ? "free" : t.fee === "yes" ? "paid" : "unknown",
+      source: "openstreetmap",
+      sourceUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+    });
+    if (place.success) (byKind[kind] ??= []).push(place.data);
+  }
+  for (const k of Object.keys(byKind) as PlaceKind[]) byKind[k] = byKind[k]!.sort((a, b) => a.distanceMiles - b.distanceMiles).slice(0, PER_KIND);
+  return { byKind, provider: "openstreetmap" };
+}
+
+// ── Google Places (optional) ─────────────────────────────────────────────────────────────────────
+
+const GOOGLE_TYPES: Record<PlaceKind, string[]> = {
+  playground: ["playground"],
+  park: ["park"],
+  library: ["library"],
+  museum: ["museum"],
+  nature: ["hiking_area", "national_park"],
+  zoo: ["zoo", "aquarium"],
+  garden: ["botanical_garden"],
+  picnic: ["picnic_ground"],
+  ice_cream: ["ice_cream_shop"],
+  bookstore: ["book_store"],
+  beach: ["beach"],
+};
+
+type GPlace = {
+  id: string;
+  displayName?: { text: string };
+  location?: { latitude: number; longitude: number };
+  formattedAddress?: string;
+  websiteUri?: string;
+  googleMapsUri?: string;
+  regularOpeningHours?: { weekdayDescriptions?: string[] };
+};
+
+async function google(lat: number, lon: number, radiusMiles: number, kinds: PlaceKind[]): Promise<PlacesResult> {
+  const byKind: PlacesResult["byKind"] = {};
+  await Promise.all(
+    kinds.map(async (kind) => {
+      const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-Goog-Api-Key": env.GOOGLE_PLACES_API_KEY!,
+          "X-Goog-FieldMask": "places.id,places.displayName,places.location,places.formattedAddress,places.websiteUri,places.googleMapsUri,places.regularOpeningHours.weekdayDescriptions",
+        },
+        body: JSON.stringify({
+          includedTypes: GOOGLE_TYPES[kind],
+          maxResultCount: PER_KIND,
+          rankPreference: "DISTANCE",
+          locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius: Math.min(radiusMiles * MILE, 50_000) } },
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as { places?: GPlace[] };
+      for (const p of body.places ?? []) {
+        if (!p.displayName?.text || !p.location) continue;
+        const parsed = VerifiedPlaceSchema.safeParse({
+          id: `g-${p.id}`,
+          name: p.displayName.text.slice(0, 160),
+          kind,
+          lat: p.location.latitude,
+          lon: p.location.longitude,
+          distanceMiles: Math.round(distanceMiles(lat, lon, p.location.latitude, p.location.longitude) * 10) / 10,
+          address: p.formattedAddress?.slice(0, 240),
+          openingHours: p.regularOpeningHours?.weekdayDescriptions?.join("; ").slice(0, 240),
+          website: safeUrl(p.websiteUri),
+          fee: "unknown",
+          source: "google",
+          sourceUrl: p.googleMapsUri ?? `https://www.google.com/maps/place/?q=place_id:${p.id}`,
+        });
+        if (parsed.success) (byKind[kind] ??= []).push(parsed.data);
+      }
+    }),
+  );
+  return { byKind, provider: "google" };
+}
+
+export async function findPlaces(lat: number, lon: number, radiusMiles: number, kinds: PlaceKind[]): Promise<PlacesResult> {
+  const wanted = kinds.filter((k) => (PLACE_KINDS as readonly string[]).includes(k));
+  const key = `${env.PLACES_PROVIDER}:${lat.toFixed(2)},${lon.toFixed(2)}:${radiusMiles}:${[...wanted].sort().join(",")}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < DAY) return hit.value;
+  const value = env.PLACES_PROVIDER === "google" && env.GOOGLE_PLACES_API_KEY ? await google(lat, lon, radiusMiles, wanted) : await overpass(lat, lon, radiusMiles, wanted);
+  // Picnic quests can use any named park when there's no mapped picnic site.
+  if (wanted.includes("picnic") && !value.byKind.picnic?.length && value.byKind.park?.length) value.byKind.picnic = value.byKind.park.map((p) => ({ ...p, kind: "picnic" as const }));
+  cache.set(key, { at: Date.now(), value });
+  if (cache.size > 500) cache.delete(cache.keys().next().value!);
+  return value;
+}
