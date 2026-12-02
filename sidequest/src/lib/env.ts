@@ -21,7 +21,8 @@ const Schema = z.object({
   AI_MODEL: z.preprocess((v) => (v === "" ? undefined : v), z.string().default("claude-opus-5-5")),
 
   WEATHER_PROVIDER: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["open-meteo", "none"]).default("open-meteo")),
-  PLACES_PROVIDER: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["openstreetmap", "google", "none"]).default("openstreetmap")),
+  PLACES_PROVIDER: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["openstreetmap", "geoapify", "google", "none"]).default("openstreetmap")),
+  GEOAPIFY_API_KEY: optional,
   GOOGLE_PLACES_API_KEY: optional,
   OVERPASS_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().default("https://overpass-api.de/api/interpreter")),
   GEOCODER_CONTACT: optional,
@@ -38,7 +39,7 @@ export const features = {
   cloud: Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   ai: env.AI_PROVIDER === "anthropic" && Boolean(env.ANTHROPIC_API_KEY),
   weather: env.WEATHER_PROVIDER !== "none",
-  places: env.PLACES_PROVIDER === "google" ? Boolean(env.GOOGLE_PLACES_API_KEY) : env.PLACES_PROVIDER === "openstreetmap",
+  places: env.PLACES_PROVIDER !== "none",
   stripe: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && env.STRIPE_PRICE_MONTHLY && env.SUPABASE_SERVICE_ROLE_KEY),
   betaAllAccess: env.NEXT_PUBLIC_BETA_ALL_ACCESS === "1",
 };
