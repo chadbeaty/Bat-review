@@ -11,7 +11,7 @@ app updates whenever the site does. Only the camera code needs an app update.
 
 ## First build (click by click)
 1. On the Mac, open Terminal and run:
-   `git clone https://github.com/chadbeaty/Bat-review.git && cd Bat-review/swingiq/native-ios && npm install && npx cap sync ios`
+   `git clone https://github.com/chadbeaty/Chads-Studio.git && cd Chads-Studio/swingiq/native-ios && npm install && npx cap sync ios`
 2. Run `npx cap open ios`. Xcode opens the project.
 3. In Xcode's left sidebar click **App** (blue icon) › **Signing & Capabilities** › pick your Team. Change the Bundle
    Identifier if Xcode asks (e.g. `com.getgapper.app`).

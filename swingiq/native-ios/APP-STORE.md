@@ -45,7 +45,7 @@ App Store. No Mac needed: GitHub builds, signs and uploads the app (`.github/wor
    once, so keep it somewhere safe.
 4. On the same page, note the **Issuer ID** (above the list) and the **Key ID** (in the key's row).
 5. Find your **Team ID**: developer.apple.com/account › **Membership details** › Team ID (10 characters).
-6. On GitHub open the Bat-review repo › **Settings** › **Secrets and variables** › **Actions** › **New repository
+6. On GitHub open the Chads-Studio repo › **Settings** › **Secrets and variables** › **Actions** › **New repository
    secret**, and add these four, one at a time:
    - `APPLE_TEAM_ID`: the Team ID
    - `ASC_KEY_ID`: the Key ID
