@@ -157,6 +157,13 @@ describe("on-device Brain: everyday captures", () => {
     expect(parse("Iris has soccer Tuesday and Thursday at 5")).toHaveLength(1);
   });
 
+  it("a call or repair about something on the maintenance list stays a one-off task", () => {
+    const [call] = parse("Theo needs to call about the water heater.");
+    expect(call).toMatchObject({ type: "task", title: "Call about the water heater", owner: "partner", recurrence: null });
+    expect(parse("The dryer vent is broken, we need a repair guy")[0].type).not.toBe("maintenance");
+    expect(parse("The water heater needs flushing")[0]).toMatchObject({ type: "maintenance", title: "Flush the water heater" });
+  });
+
   it("never returns an empty title, and handles noise", () => {
     expect(parse("   ")).toEqual([]);
     for (const i of parse("hmm. ok. we need to sort out the garage at some point")) expect(i.title.length).toBeGreaterThan(0);

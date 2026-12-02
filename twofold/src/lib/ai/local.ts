@@ -343,7 +343,9 @@ export function parseLocally(input: string, ctx: CaptureContext): CaptureResult 
 
     // Home and car maintenance, with the usual schedule.
     const maint = MAINTENANCE.find((m) => m.pattern.test(sentence));
-    if (maint && /\b(need|needs|change|changing|replace|replacing|clean|cleaning|service|servicing|test|check|due|flush|sweep|rotate|swap|overdue)\b/i.test(s)) {
+    // "Call about the water heater" or "the dryer vent is broken" is a one-off job, not the routine schedule.
+    const oneOff = /\b(call|phone|email|text|ask|book|schedule|quote|plumber|electrician|repair|fix|broken|leak|leaking|noise|not working|stopped working|warranty)\b/i.test(s);
+    if (maint && !oneOff && /\b(need|needs|change|changing|replace|replacing|clean|cleaning|service|servicing|test|check|due|flush|sweep|rotate|swap|overdue)\b/i.test(s)) {
       items.push(
         mk({ ...base,
           type: "maintenance",
