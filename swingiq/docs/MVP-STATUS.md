@@ -83,7 +83,7 @@ make numbers up.
   down early" norm. Rounded to hundredths with ± one tracking frame (about ± 0.02–0.04 s at 30–60 fps) and labeled an
   estimate with its source and confidence. Low confidence, feet out of view, no stride, or contact before foot down
   show a dash and a short reason instead of a number.
-- Built: in scoreboard mode the voice reads the numbers ("72. Gap, point two one. Hands dropped."), following the
+- Built: in scoreboard mode the voice reads the numbers ("72, with a point two one gap. Hands dropped."), following the
   existing voice, quiet-mode and how-often settings.
 - Not in live mode, on purpose: exit velo, bat speed, launch angle and pitch speed (slo-mo uploads only).
 

@@ -11,13 +11,13 @@ export const SWING_CONFIRM_DELAY_MS = 1500;
 
 /** Short spoken versions of the setup checks' fixes (the on-screen text is longer). */
 const SPOKEN_FIX: Partial<Record<SetupCheck["id"], { warn: string; fail: string }>> = {
-  frameRate: { warn: "This phone films at 120. Speeds still work.", fail: "This phone can't film fast enough for speeds." },
-  thermal: { warn: "Phone is running warm. Close other apps.", fail: "Phone is too hot. Shade it for a few minutes." },
-  light: { warn: "A bit dim. More light helps.", fail: "Too dark. Turn on more lights." },
-  shutter: { warn: "The bat will blur a little. More light helps.", fail: "Too dark for a fast shutter. More light." },
-  level: { warn: "Straighten the phone.", fail: "Straighten the phone." },
-  framing: { warn: "Step into the box so I can check the framing.", fail: "Move the phone back. Head to shoes has to fit." },
-  ballRoom: { warn: "Slide the hitter to one side, so the ball has room.", fail: "Slide the hitter to one side, so the ball has room." },
+  frameRate: { warn: "This phone tops out at 120 frames, but speeds still work.", fail: "This phone can't film fast enough for speeds, sorry." },
+  thermal: { warn: "Phone's running a little warm. Close out your other apps.", fail: "Phone's too hot. Give it a few minutes in the shade." },
+  light: { warn: "It's a little dim. More light would help.", fail: "It's too dark. Get some more light on the box." },
+  shutter: { warn: "The bat's going to blur a bit. More light would help.", fail: "Too dark for a fast shutter. I need more light." },
+  level: { warn: "Straighten the phone out a little.", fail: "Phone's crooked. Straighten it out for me." },
+  framing: { warn: "Step into the box so I can check the framing.", fail: "Back the phone up. I need you head to shoes." },
+  ballRoom: { warn: "Slide over to one side so the ball has room.", fail: "Slide over to one side so the ball has room." },
 };
 
 /** Worst problem first: fails before warnings, then a fixed order (most important first). */
@@ -43,29 +43,43 @@ function worst(checks: SetupCheck[]): SetupCheck | null {
 export function setupAnnouncement(checks: SetupCheck[], lastSpoken: string | null): string | null {
   if (!checks.length) return null;
   const w = worst(checks);
-  const text = w ? spoken(w) : "All set. Tap record when you're ready.";
+  const text = w ? spoken(w) : "Looks good. Hit record whenever you're ready.";
   return text === lastSpoken ? null : text;
 }
 
 const has = (m?: MetricValue): m is MetricValue & { value: number } => !!m && m.source !== "unavailable" && m.value !== null;
 
-/** One swing's numbers, short enough to hear from the plate: "Swing 2. Exit velo 78. Bat speed 66." */
-export function swingSpeech(n: number, metrics: Partial<Record<MetricKey, MetricValue>>): string {
+/** "78 off the bat, 66 bat speed", or null when neither speed could be measured (never invent a number). */
+function speeds(metrics: Partial<Record<MetricKey, MetricValue>>): string | null {
   const ev = metrics.exitVelocity;
   const bat = metrics.batSpeed;
-  const parts = [`Swing ${n}.`];
-  if (has(ev)) parts.push(`Exit velo ${Math.round(ev.value)}.`);
-  if (has(bat)) parts.push(`Bat speed ${Math.round(bat.value)}.`);
-  if (!has(ev) && !has(bat)) parts.push("No speed on that one.");
-  return parts.join(" ");
+  const parts: string[] = [];
+  if (has(ev)) parts.push(`${Math.round(ev.value)} off the bat`);
+  if (has(bat)) parts.push(`${Math.round(bat.value)} bat speed`);
+  return parts.length ? parts.join(", ") : null;
+}
+
+/**
+ * One swing's numbers, short enough to hear from the plate: "Swing 2, 78 off the bat, 66 bat speed."
+ * Commas, not full stops, so it runs together like a person reading a radar gun instead of a list.
+ */
+export function swingSpeech(n: number, metrics: Partial<Record<MetricKey, MetricValue>>): string {
+  const sp = speeds(metrics);
+  return sp ? `Swing ${n}, ${sp}.` : `Swing ${n}, couldn't get a speed on that one.`;
 }
 
 /** Everything after a recording, read in one go: count, then each swing, then the best exit velo when there are several. */
 export function sessionSpeech(swings: Partial<Record<MetricKey, MetricValue>>[]): string {
-  if (!swings.length) return "I didn't find a swing in that one. Keep head to shoes in the picture and try again.";
-  const lines = [swings.length === 1 ? "One swing." : `${swings.length} swings.`];
+  if (!swings.length) return "Didn't catch a swing that time. Keep yourself head to shoes in the picture and run it back.";
+  if (swings.length === 1) {
+    const sp = speeds(swings[0]);
+    return sp ? `Got one. ${cap(sp)}.` : "Got one, but couldn't get a speed on it.";
+  }
+  const lines = [`Got ${swings.length} swings.`];
   swings.forEach((m, i) => lines.push(swingSpeech(i + 1, m)));
   const evs = swings.map((m) => m.exitVelocity).filter(has).map((m) => m.value);
-  if (evs.length >= 2) lines.push(`Best exit velo ${Math.round(Math.max(...evs))}.`);
+  if (evs.length >= 2) lines.push(`Best one was ${Math.round(Math.max(...evs))} off the bat.`);
   return lines.join(" ");
 }
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
