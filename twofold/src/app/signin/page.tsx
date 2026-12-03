@@ -80,7 +80,15 @@ function SignIn() {
       }
       router.replace(next);
     } catch (err) {
-      setError(friendlyAuthError(err instanceof Error ? err.message : String(err)));
+      const raw = err instanceof Error ? err.message : String(err);
+      // An existing email on "Create account": move them to Sign in with the email kept, rather than a dead end.
+      if (view === "signup" && /already (been )?registered|already exists/i.test(raw)) {
+        setView("signin");
+        setPassword("");
+        setError("You already have an account. Sign in with your password, or reset it below.");
+        return;
+      }
+      setError(friendlyAuthError(raw));
     } finally {
       setBusy(false);
     }
@@ -134,6 +142,11 @@ function SignIn() {
           </div>
         ) : null}
         <FormError>{error}</FormError>
+        {view === "signin" && error && /reset|match/i.test(error) ? (
+          <Button type="button" tone="line" className="w-full" onClick={() => (setView("reset"), setError(null))}>
+            Reset my password
+          </Button>
+        ) : null}
         <Button type="submit" size="lg" className="w-full" busy={busy} disabled={!email || (view !== "reset" && !password) || (view === "signup" && !name.trim())}>
           {view === "signup" ? "Create account" : view === "reset" ? "Send reset link" : "Sign in"}
         </Button>
