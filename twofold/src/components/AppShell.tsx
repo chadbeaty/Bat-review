@@ -10,14 +10,19 @@ import { Icon, type IconName } from "./Icon";
 import { useHousehold, type Sync } from "./household";
 import { PairMark, Sheet, useToast } from "./ui";
 
-/* Five places, in everyday words. Ask sits in the middle, within reach of either thumb. */
-export const NAV: { href: string; label: string; icon: IconName; center?: boolean }[] = [
+/* The places, in everyday words. Ask sits in the middle, within reach of either thumb. Kids appears once there are kids. */
+type NavItem = { href: string; label: string; icon: IconName; center?: boolean };
+export const NAV: NavItem[] = [
   { href: "/home", label: "Today", icon: "sun" },
   { href: "/our-time", label: "Calendar", icon: "calendar" },
   { href: "/brain", label: "Ask", icon: "spark", center: true },
+  { href: "/kids", label: "Kids", icon: "kids" },
   { href: "/our-home", label: "Lists", icon: "checklist" },
   { href: "/us", label: "Us", icon: "heart" },
 ];
+export function navFor(hasKids: boolean): NavItem[] {
+  return hasKids ? NAV : NAV.filter((n) => n.href !== "/kids");
+}
 
 function SyncDot({ sync, pending }: { sync: Sync; pending: number }) {
   const map: Record<Sync, { color: string; text: string }> = {
@@ -147,11 +152,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { me, partner, sync, pending, snap } = useHousehold();
   useDueReminders();
-  const active = useMemo(() => NAV.find((n) => pathname?.startsWith(n.href))?.href, [pathname]);
+  const hasKids = snap.people.some((p) => p.kind === "child" && !p.deleted_at);
+  const nav = useMemo(() => navFor(hasKids), [hasKids]);
+  const active = useMemo(() => nav.find((n) => pathname?.startsWith(n.href))?.href, [pathname, nav]);
+  // Ask stays dead centre however many tabs sit either side: each side shares the same width.
+  const centerAt = nav.findIndex((n) => n.center);
+  const leftCount = centerAt;
+  const rightCount = nav.length - centerAt - 1;
 
   useEffect(() => {
-    for (const n of NAV) router.prefetch(n.href);
-  }, [router]);
+    for (const n of nav) router.prefetch(n.href);
+  }, [router, nav]);
 
   return (
     <div className="min-h-dvh">
@@ -163,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Wordmark size={24} />
           </Link>
           <nav aria-label="Main" className="flex flex-col gap-1">
-            {NAV.map((n) => {
+            {nav.map((n) => {
               const on = active === n.href;
               return (
                 <Link
@@ -214,11 +225,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Phone tab bar: one-handed reach, Ask in the middle */}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-crease/80 bg-paper/90 pb-[var(--safe-b)] backdrop-blur-xl lg:hidden">
         <ul className="mx-auto flex h-[var(--nav-h)] max-w-md items-stretch justify-around px-2">
-          {NAV.map((n) => {
+          {nav.map((n, idx) => {
             const on = active === n.href;
             if (n.center)
               return (
-                <li key={n.href} className="flex flex-1 justify-center">
+                <li key={n.href} className="flex shrink-0 basis-[72px] justify-center">
                   <Link href={n.href} aria-current={on ? "page" : undefined} className="press -mt-5 flex flex-col items-center gap-1 text-[12px] font-semibold" style={{ color: on ? "var(--color-fern)" : "var(--color-ink-3)" }}>
                     <span className="grid h-[58px] w-[58px] place-items-center rounded-full bg-fern text-paper shadow-[0_8px_20px_-8px_rgba(61,95,76,0.7)] ring-4 ring-paper">
                       <Icon name="spark" size={26} strokeWidth={1.9} />
@@ -228,8 +239,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </li>
               );
             return (
-              <li key={n.href} className="flex-1">
-                <Link href={n.href} aria-current={on ? "page" : undefined} className="press flex h-full flex-col items-center justify-center gap-1 text-[12px] font-semibold" style={{ color: on ? "var(--color-ink)" : "var(--color-ink-4)" }}>
+              <li key={n.href} className="min-w-0 basis-0" style={{ flexGrow: idx < centerAt ? rightCount || 1 : leftCount || 1 }}>
+                <Link href={n.href} aria-current={on ? "page" : undefined} className="press flex h-full flex-col items-center justify-center gap-1 whitespace-nowrap text-[12px] font-semibold" style={{ color: on ? "var(--color-ink)" : "var(--color-ink-4)" }}>
                   <Icon name={n.icon} size={25} strokeWidth={on ? 2.1 : 1.7} className={on ? "text-fern" : ""} />
                   <span>{n.label}</span>
                 </Link>

@@ -228,3 +228,34 @@ test("several weekdays with their own times: preschool Mon, Wed, Fri", async ({ 
   await page.goto(`/our-time?view=week&d=${nextWeek}`);
   await expect(page.getByTestId("week-day").filter({ hasText: "Preschool" })).toHaveCount(3);
 });
+
+test("Kids tab: this week's activities and the kids' to-dos, by child, with one-tap adding", async ({ page }) => {
+  await enterAs(page, "Maya");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  // Ask stays in the middle of the bar with the extra tab.
+  const ask = await nav.getByRole("link", { name: "Ask" }).boundingBox();
+  const width = page.viewportSize()!.width;
+  expect(Math.abs(ask!.x + ask!.width / 2 - width / 2)).toBeLessThan(4);
+
+  await nav.getByRole("link", { name: "Kids" }).click();
+  await page.waitForURL("**/kids");
+  await expect(page.getByRole("heading", { name: "Kids", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("kids-week")).toContainText("Soccer practice");
+  await expect(page.getByTestId("kids-todos")).toContainText("Sign Iris's field trip form");
+
+  // Just Sol: Iris's practice drops away, Sol's checkup stays.
+  await page.getByRole("group", { name: "Which kid" }).getByRole("button", { name: "Sol" }).click();
+  await expect(page.getByTestId("kids-week")).not.toContainText("Soccer practice");
+  await expect(page.getByTestId("kids-todos")).toContainText("pediatrician");
+
+  // Add an activity: already set to Sol; a no-name title like "Preschool" still lands here.
+  await page.getByRole("button", { name: "Add an activity" }).click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "New event" });
+  await expect(sheet.getByRole("group", { name: "Which kid" }).getByRole("button", { name: "Sol" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByLabel("What").fill("Preschool");
+  const days = sheet.getByRole("group", { name: "Day of the week" });
+  for (const d of ["Monday", "Wednesday", "Friday"]) await days.getByRole("button", { name: new RegExp(`^${d}`) }).click();
+  await sheet.getByLabel("Starts").fill("08:30");
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(page.getByTestId("kids-week").getByText("Preschool")).toHaveCount(3);
+});

@@ -5,6 +5,7 @@ import { ALERT_CHOICES, clashesWith, defaultAlerts } from "@/lib/calendar";
 import { addDays, type IsoDate, dayInSentence, describeRecurrence, formatDay, formatLongDate, formatTime, upcomingOccurrence, weekdayOf } from "@/lib/dates";
 import { completeReminder, completeTask, snoozeReminder } from "@/lib/data/ops";
 import type { Reminder, ShoppingItem, Task } from "@/lib/data/types";
+import { kidsOf } from "@/lib/kids";
 import { Icon } from "./Icon";
 import { useHousehold } from "./household";
 import { Button, Check, InkMark, Label, More, Pill, Segmented, Sheet, Toggle, useToast } from "./ui";
@@ -21,6 +22,35 @@ const REPEATS: { value: string; label: string; r: Recurrence | null }[] = [
   { value: "monthly6", label: "Every 6 months", r: { freq: "monthly", interval: 6 } },
   { value: "yearly", label: "Every year", r: { freq: "yearly", interval: 1 } },
 ];
+
+/** "Which kid": optional, one tap, shown only when the household has children. Stored by name, as the Brain does. */
+function KidPicker({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const { snap } = useHousehold();
+  const kids = kidsOf(snap.people);
+  if (!kids.length) return null;
+  const current = value?.toLowerCase() ?? "";
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-[14px] font-semibold text-ink-2">Which kid</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {kids.map((k) => {
+          const on = current === k.name.toLowerCase();
+          return (
+            <button
+              key={k.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? null : k.name)}
+              className={`press h-10 rounded-full px-4 text-[14px] font-medium ${on ? "bg-fern text-paper" : "bg-paper-2 text-ink-2 hover:bg-crease/60"}`}
+            >
+              {k.name}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
 function OwnerPicker({ value, onChange, label = "Who's on it" }: { value: string | null; onChange: (v: string | null) => void; label?: string }) {
   const { me, partner } = useHousehold();
@@ -220,7 +250,7 @@ export function TaskSheet({ task, onClose, initial }: { task?: Task; onClose: ()
     const clean = { ...t, title, notes: t.notes?.trim() || null, due_time: t.due_date ? t.due_time || null : null };
     if (task) {
       const patch: Partial<Task> = {};
-      for (const k of ["title", "notes", "category", "assignee_id", "due_date", "due_time", "priority", "recurrence"] as const) {
+      for (const k of ["title", "notes", "category", "assignee_id", "due_date", "due_time", "priority", "recurrence", "related_person"] as const) {
         if (JSON.stringify(clean[k] ?? null) !== JSON.stringify(task[k] ?? null)) (patch as Record<string, unknown>)[k] = clean[k] ?? null;
       }
       if (Object.keys(patch).length) update("tasks", task, patch);
@@ -267,6 +297,7 @@ export function TaskSheet({ task, onClose, initial }: { task?: Task; onClose: ()
           <Label>Who&apos;s on it</Label>
           <OwnerPicker value={t.assignee_id ?? null} onChange={(v) => setT({ ...t, assignee_id: v })} />
         </div>
+        <KidPicker value={t.related_person ?? null} onChange={(v) => setT({ ...t, related_person: v, category: v ? "kids" : t.category })} />
         <div>
           <Label htmlFor="task-date">When</Label>
           <DayChoice id="task-date" value={t.due_date ?? null} onChange={(v) => setT({ ...t, due_date: v })} allowNone />
@@ -625,7 +656,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
   const { insert, update, today, snap } = useHousehold();
   const toast = useToast();
   const [r, setR] = useState<Partial<Reminder>>(
-    reminder ?? { title: "", kind: "general", remind_on: today, remind_time: null, end_time: null, location: null, amount: null, alerts: null, recurrence: null, for_user_id: null, notes: null, ...initial },
+    reminder ?? { title: "", kind: "general", remind_on: today, remind_time: null, end_time: null, location: null, amount: null, alerts: null, recurrence: null, for_user_id: null, related_person: null, notes: null, ...initial },
   );
   const [amountText, setAmountText] = useState(r.amount != null ? String(r.amount) : "");
   const isMoney = MONEY_KINDS.includes(r.kind ?? "general");
@@ -655,7 +686,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
   const badAmount = amount != null && (!Number.isFinite(amount) || amount < 0);
 
   function saveDays(title: string) {
-    const base: Partial<Reminder> = { title, kind: r.kind, location: r.location?.trim() || null, amount: null, alerts: r.alerts ?? null, for_user_id: r.for_user_id ?? null, notes: r.notes?.trim() || null };
+    const base: Partial<Reminder> = { title, kind: r.kind, location: r.location?.trim() || null, amount: null, alerts: r.alerts ?? null, for_user_id: r.for_user_id ?? null, related_person: r.related_person ?? null, notes: r.notes?.trim() || null };
     const rows: Partial<Reminder>[] = [];
     if (multiRepeat === "once") {
       for (const d of days) rows.push({ ...base, remind_on: nextDateOn(today, d), remind_time: slot(d).start, end_time: slot(d).end, recurrence: null });
@@ -704,6 +735,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
       alerts: r.alerts ?? null,
       recurrence: r.recurrence ?? null,
       for_user_id: r.for_user_id ?? null,
+      related_person: r.related_person ?? null,
       notes: r.notes?.trim() || null,
     };
     if (reminder) update("reminders", reminder, clean);
@@ -842,6 +874,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
           <Label>For</Label>
           <OwnerPicker value={r.for_user_id ?? null} onChange={(v) => setR({ ...r, for_user_id: v })} label="For" />
         </div>
+        {isMoney ? null : <KidPicker value={r.related_person ?? null} onChange={(v) => setR({ ...r, related_person: v })} />}
         <More open={Boolean(reminder && (reminder.location || reminder.notes || reminder.alerts))}>
           <div>
             <Label htmlFor="r-kind">Kind</Label>

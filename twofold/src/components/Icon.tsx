@@ -32,6 +32,14 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M12 13v3l2 1.2" />
     </>
   ),
+  kids: (
+    <>
+      <circle cx="9" cy="6.5" r="2.4" />
+      <path d="M4.8 20v-4.6a4.2 4.2 0 0 1 8.4 0V20" />
+      <circle cx="16.8" cy="10" r="1.9" strokeOpacity=".55" />
+      <path d="M14.6 20v-2.9a2.6 2.6 0 0 1 5 0V20" strokeOpacity=".55" />
+    </>
+  ),
   us: (
     <>
       <path d="M9.5 6.5a5.5 5.5 0 1 0 0 11" />
