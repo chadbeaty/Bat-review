@@ -133,3 +133,37 @@ test("Today: check things off with undo, add from the Add sheet, and ask a quest
   await filed.getByRole("button", { name: "Undo" }).click();
   await expect(filed).toContainText("Undone.");
 });
+
+test("events and to-dos can repeat, one tap, without digging into More options", async ({ page }) => {
+  await enterAs(page, "Maya");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: /Something on the calendar/ }).click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "New event" });
+  await sheet.getByLabel("What").fill("Piano lesson");
+  await expect(sheet.getByRole("button", { name: "Just once" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Every week" }).click();
+  await expect(sheet.getByRole("button", { name: "Every week" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByText(/^Every (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/)).toBeVisible();
+  // "Other" opens the full list (every other week, the second Tuesday…).
+  await sheet.getByRole("button", { name: "Other" }).click();
+  await sheet.getByLabel("How often").selectOption({ label: "Every other week" });
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(page.getByText(/On the calendar for/)).toBeVisible();
+
+  // It comes back as a repeating event when opened again.
+  await page.goto("/our-time");
+  const row = page.getByTestId("reminder-row").filter({ hasText: "Piano lesson" }).first();
+  await expect(row).toBeVisible();
+  await row.getByText("Piano lesson").click();
+  const edit = page.getByRole("dialog");
+  await expect(edit.getByRole("button", { name: "Other" })).toHaveAttribute("aria-pressed", "true");
+  await expect(edit.getByLabel("How often")).toHaveValue("weekly2");
+
+  // To-dos get the same buttons.
+  await page.keyboard.press("Escape");
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: /A to-do/ }).click();
+  const todo = page.getByRole("dialog").filter({ hasText: /to-do/i });
+  await expect(todo.getByRole("button", { name: "Every week" })).toBeVisible();
+});

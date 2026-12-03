@@ -22,26 +22,6 @@ const REPEATS: { value: string; label: string; r: Recurrence | null }[] = [
   { value: "yearly", label: "Every year", r: { freq: "yearly", interval: 1 } },
 ];
 
-function repeatValue(r: Recurrence | null | undefined): string {
-  if (!r) return "none";
-  const hit = REPEATS.find((x) => x.r && x.r.freq === r.freq && x.r.interval === (r.interval ?? 1));
-  return hit?.value ?? "custom";
-}
-
-function RepeatSelect({ value, onChange, id }: { value: Recurrence | null; onChange: (r: Recurrence | null) => void; id: string }) {
-  const v = repeatValue(value);
-  return (
-    <select id={id} className="field" value={v} onChange={(e) => onChange(REPEATS.find((x) => x.value === e.target.value)?.r ?? value)}>
-      {v === "custom" ? <option value="custom">{describeRecurrence(value)}</option> : null}
-      {REPEATS.map((x) => (
-        <option key={x.value} value={x.value}>
-          {x.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function OwnerPicker({ value, onChange, label = "Who's on it" }: { value: string | null; onChange: (v: string | null) => void; label?: string }) {
   const { me, partner } = useHousehold();
   return (
@@ -223,16 +203,11 @@ export function TaskSheet({ task, onClose, initial }: { task?: Task; onClose: ()
           <Label htmlFor="task-date">When</Label>
           <DayChoice id="task-date" value={t.due_date ?? null} onChange={(v) => setT({ ...t, due_date: v })} allowNone />
         </div>
-        <More open={Boolean(task && (task.due_time || task.recurrence || task.notes || task.priority !== "normal"))}>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="task-time">Time</Label>
-              <input id="task-time" type="time" className="field" disabled={!t.due_date} value={t.due_time?.slice(0, 5) ?? ""} onChange={(e) => setT({ ...t, due_time: e.target.value || null })} />
-            </div>
-            <div>
-              <Label htmlFor="task-repeat">Repeats</Label>
-              <RepeatSelect id="task-repeat" value={t.recurrence ?? null} onChange={(r) => setT({ ...t, recurrence: r, due_date: r && !t.due_date ? today : t.due_date })} />
-            </div>
+        <EventRepeat id="task" date={t.due_date || today} value={t.recurrence ?? null} onChange={(r) => setT({ ...t, recurrence: r, due_date: r && !t.due_date ? today : t.due_date })} />
+        <More open={Boolean(task && (task.due_time || task.notes || task.priority !== "normal"))}>
+          <div>
+            <Label htmlFor="task-time">Time</Label>
+            <input id="task-time" type="time" className="field" disabled={!t.due_date} value={t.due_time?.slice(0, 5) ?? ""} onChange={(e) => setT({ ...t, due_time: e.target.value || null })} />
           </div>
           <div>
             <Label>Priority</Label>
@@ -471,31 +446,69 @@ function sameRule(a: Recurrence | null | undefined, b: Recurrence | null | undef
   return a.freq === b.freq && (a.interval ?? 1) === (b.interval ?? 1) && (a.setpos ?? 0) === (b.setpos ?? 0) && (!a.setpos || a.weekdays?.[0] === b.weekdays?.[0]);
 }
 
-function EventRepeat({ date, value, onChange }: { date: string; value: Recurrence | null; onChange: (r: Recurrence | null) => void }) {
+/** The everyday answers are one tap; "Other" opens the full list (every other week, the second Tuesday, …). */
+const QUICK_REPEATS = ["none", "weekly", "monthly", "yearly"] as const;
+const QUICK_LABEL: Record<(typeof QUICK_REPEATS)[number], string> = { none: "Just once", weekly: "Every week", monthly: "Every month", yearly: "Every year" };
+
+function EventRepeat({ date, value, onChange, id = "r" }: { date: string; value: Recurrence | null; onChange: (r: Recurrence | null) => void; id?: string }) {
   const options = repeatOptionsFor(date);
   const hit = options.find((o) => sameRule(o.r, value));
+  const quickHit = hit && (QUICK_REPEATS as readonly string[]).includes(hit.value);
+  const [other, setOther] = useState(Boolean(value && !quickHit));
+  const pick = (r: Recurrence | null) => onChange(r ? { ...r, ...(value?.until ? { until: value.until } : {}) } : null);
   return (
     <div className="space-y-3">
-      <div>
-        <Label htmlFor="r-repeat">Repeats</Label>
-        <select id="r-repeat" className="field" value={hit?.value ?? "custom"} onChange={(e) => {
-          const r = options.find((o) => o.value === e.target.value)?.r ?? null;
-          onChange(r ? { ...r, ...(value?.until ? { until: value.until } : {}) } : null);
-        }}>
-          {!hit ? <option value="custom">{describeRecurrence(value)}</option> : null}
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <fieldset>
+        <legend className="mb-1.5 text-[14px] font-semibold text-ink-2">Repeats</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_REPEATS.map((q) => {
+            const on = !other && (hit?.value ?? "custom") === q;
+            return (
+              <button
+                key={q}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setOther(false);
+                  pick(options.find((o) => o.value === q)?.r ?? null);
+                }}
+                className={`press inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium ${on ? "bg-fern text-paper" : "bg-paper-2 text-ink-2 hover:bg-crease/60"}`}
+              >
+                {q !== "none" ? <Icon name="repeat" size={14} /> : null}
+                {QUICK_LABEL[q]}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-pressed={other}
+            onClick={() => setOther(true)}
+            className={`press h-10 rounded-full px-3.5 text-[14px] font-medium ${other ? "bg-fern text-paper" : "bg-paper-2 text-ink-2 hover:bg-crease/60"}`}
+          >
+            Other
+          </button>
+        </div>
+        {value && !other ? <p className="mt-1.5 text-[13px] text-ink-3">{describeRecurrence(value)}</p> : null}
+      </fieldset>
+      {other ? (
+        <div>
+          <Label htmlFor={`${id}-repeat`}>How often</Label>
+          <select id={`${id}-repeat`} className="field" value={hit?.value ?? "custom"} onChange={(e) => pick(options.find((o) => o.value === e.target.value)?.r ?? null)}>
+            {!hit ? <option value="custom">{describeRecurrence(value)}</option> : null}
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       {value ? (
         <div>
-          <Label htmlFor="r-until" hint="optional">
+          <Label htmlFor={`${id}-until`} hint="optional">
             Last time
           </Label>
-          <input id="r-until" type="date" className="field" min={date} value={value.until ?? ""} onChange={(e) => {
+          <input id={`${id}-until`} type="date" className="field" min={date} value={value.until ?? ""} onChange={(e) => {
             const { until: _drop, ...rest } = value;
             void _drop;
             onChange(e.target.value ? { ...rest, until: e.target.value } : rest);
@@ -643,6 +656,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
           </div>
         )}
         {badEnd ? <p className="text-[13.5px] text-alert">The end time is before the start.</p> : null}
+        <EventRepeat date={r.remind_on || today} value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
         {clashes.length ? (
           <div className="settle flex items-start gap-2.5 rounded-[14px] bg-ochre-wash px-3.5 py-3 text-[14px] text-ink-2" role="status" data-testid="clash-warning">
             <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-ochre" />
@@ -656,7 +670,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
           <Label>For</Label>
           <OwnerPicker value={r.for_user_id ?? null} onChange={(v) => setR({ ...r, for_user_id: v })} label="For" />
         </div>
-        <More open={Boolean(reminder && (reminder.recurrence || reminder.location || reminder.notes || reminder.alerts))}>
+        <More open={Boolean(reminder && (reminder.location || reminder.notes || reminder.alerts))}>
           <div>
             <Label htmlFor="r-kind">Kind</Label>
             <select
@@ -678,7 +692,6 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
               <input id="r-where" className="field" maxLength={200} value={r.location ?? ""} onChange={(e) => setR({ ...r, location: e.target.value })} />
             </div>
           )}
-          <EventRepeat date={r.remind_on || today} value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
           <AlertPicker kind={r.kind ?? "general"} timed={Boolean(start)} value={r.alerts ?? null} onChange={(v) => setR({ ...r, alerts: v })} />
           <div>
             <Label htmlFor="r-notes">Notes</Label>
