@@ -36,6 +36,7 @@ test("the calendar has agenda, day, week and month views, and warns about clashe
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("What").fill("Haircut");
+  await sheet.getByRole("button", { name: "More options" }).click();
   await sheet.getByLabel("Kind").selectOption("appointment");
   await sheet.getByLabel(/Starts/).fill("10:00");
   await sheet.getByLabel(/Ends/).fill("11:00");

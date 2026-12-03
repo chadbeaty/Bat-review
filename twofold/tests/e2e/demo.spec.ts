@@ -280,3 +280,53 @@ test("the bell opens notifications over the whole screen, and closes again", asy
   await page.getByRole("link", { name: "Calendar" }).first().click();
   await page.waitForURL("**/our-time");
 });
+
+/* A stand-in for the phone's speech recognition: says `words` (or fails with `error`) a moment after it starts. */
+function fakeSpeech(page: Page, words: string | null, error?: string) {
+  return page.addInitScript(
+    ([w, err]) => {
+      class FakeRecognition {
+        lang = "en-US";
+        interimResults = true;
+        continuous = false;
+        onresult: ((e: unknown) => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((e: unknown) => void) | null = null;
+        start() {
+          setTimeout(() => {
+            if (err) this.onerror?.({ error: err });
+            else if (w) this.onresult?.({ results: [[{ transcript: w }]] });
+            this.onend?.();
+          }, 150);
+        }
+        stop() {
+          this.onend?.();
+        }
+      }
+      const g = window as unknown as { SpeechRecognition: unknown; webkitSpeechRecognition: unknown };
+      g.SpeechRecognition = FakeRecognition;
+      g.webkitSpeechRecognition = FakeRecognition;
+    },
+    [words, error ?? null] as const,
+  );
+}
+
+test("saying it into Ask sends it as soon as you stop talking", async ({ page }) => {
+  await fakeSpeech(page, "Can you add chicken and beef to the shopping list?");
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  await page.getByRole("button", { name: "Say it instead" }).click();
+  // Low-risk shopping is filed straight away (with Undo) in the demo household; otherwise it's shown for review first.
+  const shown = page.getByTestId("ask-filed").or(page.getByRole("dialog", { name: /what I heard/i }));
+  await expect(shown).toBeVisible();
+  await expect(shown.getByText("Chicken").first()).toBeVisible();
+  await expect(shown.getByText("Beef").first()).toBeVisible();
+});
+
+test("a phone that blocks the microphone gets told what to do instead of nothing happening", async ({ page }) => {
+  await fakeSpeech(page, null, "service-not-allowed");
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  await page.getByRole("button", { name: "Say it instead" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "microphone on your keyboard" })).toBeVisible();
+});

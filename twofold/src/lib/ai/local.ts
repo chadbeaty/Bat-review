@@ -238,6 +238,7 @@ const GENERIC = /^(groceries|the groceries|stuff|things|some things|supplies|foo
 function splitItems(text: string): { name: string; quantity: string | null }[] {
   return text
     .replace(/\b(?:to|on|for)\s+the\s+(?:shopping|grocery|groceries|costco|target)?\s*list\b.*$/i, "")
+    .replace(/\s+(?:to|on|in|for)\s+(?:the\s+|our\s+|my\s+)?(?:groceries|grocery|shopping)(?:\s+list)?\s*$/i, "")
     .split(/\s*,\s*(?:and\s+|&\s+)?|\s+and\s+|\s*&\s*|\s+plus\s+/i)
     .map((raw) => {
       let name = raw.trim().replace(/^(?:some|more|extra|a few|a couple of|another|new)\s+/i, "");
@@ -256,9 +257,14 @@ function splitItems(text: string): { name: string; quantity: string | null }[] {
 }
 
 function shoppingItems(sentence: string): { items: { name: string; quantity: string | null }[]; explicit: boolean } | null {
-  const s = sentence.trim().replace(/[.!?]+$/, "");
+  // "Hey, can you please add …" is the same request as "add …".
+  const s = sentence
+    .trim()
+    .replace(/[.!?]+$/, "")
+    .replace(/^(?:(?:hey|hi|ok|okay)\b[\s,]*)?(?:twofold\b[\s,]*)?(?:(?:please|can you|could you|would you|will you|can we|let's|i need you to)\s+)*/i, "");
   let m: RegExpMatchArray | null;
   if ((m = s.match(/\b(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the|our)\s+(?:shopping\s+|grocery\s+|groceries\s+|costco\s+|target\s+)?list\b/i))) return { items: splitItems(m[1]), explicit: true };
+  if ((m = s.match(/\b(?:add|put)\s+(.+?)\s+(?:to|on|in)\s+(?:the\s+|our\s+|my\s+)?(?:groceries|grocery|shopping)\b/i))) return { items: splitItems(m[1]), explicit: true };
   if ((m = s.match(/^(?:please\s+)?add\s+(.+)$/i))) return { items: splitItems(m[1]), explicit: true };
   if ((m = s.match(/\b(?:(?:almost|nearly|completely|all)\s+)?(?:out of|low on|running low on|running out of|ran out of|need more)\s+(.+)$/i))) return { items: splitItems(m[1]), explicit: true };
   if ((m = s.match(/\bwe(?:'re| are)?\s+(?:need|could use|should get|gotta get|have to get|need to get|need to buy|should buy|have to buy)\s+(?!to\b)(.+)$/i))) return { items: splitItems(m[1]), explicit: false };

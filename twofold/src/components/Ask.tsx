@@ -15,7 +15,7 @@ import { useToast } from "./ui";
   from your own calendar and lists; everything else is sorted and shown back to you before anything is filed.
 */
 
-type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
 function getRecognition(): (new () => Recognition) | null {
   if (typeof window === "undefined") return null;
@@ -25,14 +25,18 @@ function getRecognition(): (new () => Recognition) | null {
 
 const noop = () => () => undefined;
 
-/** Talk instead of type, where the phone's browser supports it. Words appear in the box as you speak. */
-export function useDictation(onText: (t: string) => void) {
+/**
+  Talk instead of type, where the phone's browser supports it. Words appear in the box as you speak, and what was
+  said is sent as soon as you stop talking (saying something and then having to find Send felt like nothing happened).
+  When the browser won't listen (iPhone home-screen apps often refuse), it says so instead of failing silently.
+*/
+export function useDictation(onText: (t: string) => void, onDone?: (t: string) => void, onFail?: (why: string) => void) {
   const supported = useSyncExternalStore(noop, () => Boolean(getRecognition()), () => false);
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
-  const cb = useRef(onText);
+  const cb = useRef({ onText, onDone, onFail });
   useEffect(() => {
-    cb.current = onText;
+    cb.current = { onText, onDone, onFail };
   });
   function toggle() {
     if (listening) {
@@ -42,15 +46,35 @@ export function useDictation(onText: (t: string) => void) {
     const R = getRecognition();
     if (!R) return;
     const r = new R();
+    let heard = "";
+    let failed = false;
     r.lang = navigator.language || "en-US";
     r.interimResults = true;
     r.continuous = false;
-    r.onresult = (e) => cb.current(Array.from(e.results, (res) => res[0]?.transcript ?? "").join(" ").trim());
-    r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
+    r.onresult = (e) => {
+      heard = Array.from(e.results, (res) => res[0]?.transcript ?? "").join(" ").trim();
+      cb.current.onText(heard);
+    };
+    r.onend = () => {
+      setListening(false);
+      if (heard) cb.current.onDone?.(heard);
+      else if (!failed) cb.current.onFail?.("I didn't catch that. Try again, or type it.");
+    };
+    r.onerror = (e) => {
+      failed = true;
+      setListening(false);
+      const blocked = e?.error === "not-allowed" || e?.error === "service-not-allowed" || e?.error === "audio-capture";
+      cb.current.onFail?.(blocked ? "Your phone isn't letting TwoFold listen. Tap the box and use the microphone on your keyboard instead." : "I didn't catch that. Try again, or type it.");
+    };
     rec.current = r;
     setListening(true);
-    r.start();
+    try {
+      r.start();
+    } catch {
+      failed = true;
+      setListening(false);
+      cb.current.onFail?.("Your phone isn't letting TwoFold listen. Tap the box and use the microphone on your keyboard instead.");
+    }
   }
   return { supported, listening, toggle };
 }
@@ -58,7 +82,15 @@ export function useDictation(onText: (t: string) => void) {
 export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anything on your mind?", hint = "Tell TwoFold anything…", pinned = false }: { onAsk: (text: string) => Promise<boolean> | boolean; busy?: boolean; autoFocus?: boolean; label?: string | null; hint?: string; pinned?: boolean }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
-  const dictation = useDictation(setText);
+  const toast = useToast();
+  const dictation = useDictation(
+    setText,
+    (heard) => void send(heard),
+    (why) => {
+      toast({ text: why, tone: "error" });
+      ref.current?.focus();
+    },
+  );
 
   useEffect(() => {
     const el = ref.current;
@@ -67,11 +99,12 @@ export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anythi
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [text]);
 
-  async function submit() {
-    if (!text.trim() || busy) return;
-    const ok = await onAsk(text.trim());
+  async function send(value: string) {
+    if (!value.trim() || busy) return;
+    const ok = await onAsk(value.trim());
     if (ok) setText("");
   }
+  const submit = () => send(text);
 
   return (
     <form

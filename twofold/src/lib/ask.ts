@@ -49,9 +49,13 @@ function count(n: number, one: string, many = `${one}s`) {
   return `${n === 0 ? "No" : n} ${n === 1 ? one : many}`;
 }
 
+const COMMAND = /^(?:(?:hey|hi|ok|okay)\b[\s,]*)?(?:twofold\b[\s,]*)?(?:please\s+|can you\s+|could you\s+|would you\s+|will you\s+|can we\s+|let's\s+|i need you to\s+)*(?:please\s+)?(?:add|put|remind|schedule|book|buy|get|grab|pick up|note|save|write down)\b/;
+
 export function detectIntent(text: string): AskAnswer["intent"] | null {
   const t = text.trim().toLowerCase().replace(/[’']/g, "'");
   if (!t) return null;
+  // "Can you add chicken to the shopping list?" is a job to do, not a question about the list.
+  if (COMMAND.test(t)) return null;
   const question = /\?$/.test(t) || /^(what|what's|whats|when|where|how|any|anything|do we|is there|are there|show|find|suggest|help|give|recommend|tell me|ideas?)\b/.test(t);
   // "Plan a date night next Friday" is something to put on the calendar, not a question.
   if (/\b(date|night out|evening)\b/.test(t) && /\b(idea|ideas|find|suggest|recommend|what should|something to do)\b/.test(t)) return "idea";
