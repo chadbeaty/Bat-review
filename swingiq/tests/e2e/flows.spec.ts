@@ -53,14 +53,25 @@ test("profile: playing level, positions, goals and Bat DNA with balance", async 
   await page.goto("/bats");
   await expect(page.getByText("No bats yet")).toBeVisible();
   await page.getByRole("button", { name: "Add a bat" }).click();
-  await page.getByLabel("Brand").fill("Easton");
-  await page.getByRole("textbox", { name: "Model" }).fill("Ghost");
+  // Search the catalog: picking a listed model fills in its usual load.
+  await page.getByLabel("Search bats").fill("hammer");
+  await page.getByRole("list", { name: "Matching bats" }).getByRole("button", { name: /Easton Hammer/ }).click();
+  await expect(page.getByLabel("Brand", { exact: true })).toHaveValue("Easton");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("Hammer");
+  await expect(page.getByLabel("Balance")).toHaveValue("end-loaded");
   await page.getByLabel("Weight in ounces").fill("26");
-  await page.getByLabel("Balance").selectOption("end-loaded");
   await page.getByRole("button", { name: "Save bat" }).click();
-  await expect(page.getByRole("heading", { name: "Easton Ghost" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Easton Hammer" })).toBeVisible();
   await expect(page.getByText(/End-loaded \(1 oz or more\)/)).toBeVisible();
-  await expect(page.getByText(/No swings with this bat yet/)).toBeVisible();
+
+  // A bat missing from the list can still be typed in.
+  await page.getByRole("button", { name: "Add bat" }).click();
+  await page.getByLabel("Brand", { exact: true }).selectOption("Miken");
+  await page.getByLabel("Model", { exact: true }).selectOption("Not listed (type it)");
+  await page.getByLabel("Model name").fill("Prototype X");
+  await page.getByRole("button", { name: "Save bat" }).click();
+  await expect(page.getByRole("heading", { name: "Miken Prototype X" })).toBeVisible();
+  await expect(page.getByText(/No swings with this bat yet/)).toHaveCount(2);
 });
 
 test("record a swing from a video: analyzed, coached, saved, comparable", async ({ page }) => {
@@ -73,8 +84,8 @@ test("record a swing from a video: analyzed, coached, saved, comparable", async 
   // A bat to link the swing to.
   await page.goto("/bats");
   await page.getByRole("button", { name: "Add a bat" }).click();
-  await page.getByLabel("Brand").fill("Miken");
-  await page.getByRole("textbox", { name: "Model" }).fill("Freak");
+  await page.getByLabel("Brand", { exact: true }).selectOption("Miken");
+  await page.getByLabel("Model", { exact: true }).selectOption("Freak");
   await page.getByRole("button", { name: "Save bat" }).click();
   await expect(page.getByRole("heading", { name: "Miken Freak" })).toBeVisible();
 
