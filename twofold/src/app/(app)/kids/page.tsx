@@ -112,7 +112,8 @@ export default function KidsPage() {
       </div>
 
       <section className="card folded mb-6 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="kids-week" data-testid="kids-week">
-        <div className="mb-1 flex items-baseline justify-between">
+        {/* Room on the right for the folded corner. */}
+        <div className="mb-1 flex items-baseline justify-between pr-7">
           <h2 id="kids-week" className="t-section text-ink">
             This week
           </h2>
