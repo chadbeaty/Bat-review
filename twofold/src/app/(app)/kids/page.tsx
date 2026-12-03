@@ -7,7 +7,7 @@ import { useHousehold } from "@/components/household";
 import { ReminderRow, ReminderSheet, TaskRow, TaskSheet } from "@/components/items";
 import { Button } from "@/components/ui";
 import { calendarBetween } from "@/lib/calendar";
-import { addDays, formatDay } from "@/lib/dates";
+import { addDays } from "@/lib/dates";
 import { ageOn, isKidsTask, kidFor, kidsCalendar, kidsOf } from "@/lib/kids";
 
 /*
@@ -41,7 +41,7 @@ export default function KidsPage() {
       <div>
         <PageTitle title="Kids">Their activities and to-dos, all in one place.</PageTitle>
         <section className="card px-4 py-4 sm:px-5" data-testid="kids-empty">
-          <h2 className="text-[19px] font-bold text-ink">Add your kids</h2>
+          <h2 className="t-section text-ink">Add your kids</h2>
           <p className="mt-1 mb-3 text-[15px] text-ink-3">Then their practices, school days and to-dos gather here.</p>
           <form
             className="flex flex-wrap gap-2"
@@ -102,24 +102,18 @@ export default function KidsPage() {
         </div>
       ) : null}
 
-      <div className="mb-7 grid grid-cols-2 gap-3">
-        <button onClick={() => setAdding("activity")} className="card press flex items-center gap-3 px-4 py-3.5 text-left">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-coral-wash text-coral">
-            <Icon name="calendar" size={20} />
-          </span>
-          <span className="text-[15.5px] font-semibold leading-tight text-ink">Add an activity</span>
+      <div className="mb-6 grid grid-cols-2 gap-2.5">
+        <button onClick={() => setAdding("activity")} className="press inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-coral px-3 text-[15px] font-semibold text-paper">
+          <Icon name="plus" size={18} strokeWidth={2.2} /> Add an activity
         </button>
-        <button onClick={() => setAdding("todo")} className="card press flex items-center gap-3 px-4 py-3.5 text-left">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-butter-wash text-butter">
-            <Icon name="check" size={20} />
-          </span>
-          <span className="text-[15.5px] font-semibold leading-tight text-ink">Add a to-do</span>
+        <button onClick={() => setAdding("todo")} className="press inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-crease-2 bg-paper px-3 text-[15px] font-semibold text-ink">
+          <Icon name="plus" size={18} strokeWidth={2.2} /> Add a to-do
         </button>
       </div>
 
-      <section className="card folded mb-7 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="kids-week" data-testid="kids-week">
+      <section className="card folded mb-6 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="kids-week" data-testid="kids-week">
         <div className="mb-1 flex items-baseline justify-between">
-          <h2 id="kids-week" className="text-[19px] font-bold text-ink">
+          <h2 id="kids-week" className="t-section text-ink">
             This week
           </h2>
           <Link href="/our-time?view=week" className="text-[14px] font-semibold text-fern">
@@ -129,8 +123,7 @@ export default function KidsPage() {
         {busyDays.length ? (
           <div className="divide-y divide-crease">
             {busyDays.map((d) => (
-              <div key={d.date} className="py-2" data-testid="kids-day">
-                <p className="pt-1 text-[13.5px] font-semibold text-ink-3">{formatDay(d.date, today)}</p>
+              <div key={d.date} data-testid="kids-day">
                 <ul className="divide-y divide-crease">
                   {d.items.map((i) => {
                     const r = reminderById.get(i.id);
@@ -145,8 +138,8 @@ export default function KidsPage() {
         )}
       </section>
 
-      <section className="card mb-7 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="kids-todos" data-testid="kids-todos">
-        <h2 id="kids-todos" className="mb-1 text-[19px] font-bold text-ink">
+      <section className="card mb-6 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="kids-todos" data-testid="kids-todos">
+        <h2 id="kids-todos" className="t-section mb-1 text-ink">
           To-dos for the kids
         </h2>
         {shownTodos.length ? (
@@ -161,8 +154,8 @@ export default function KidsPage() {
       </section>
 
       {shownLater.length ? (
-        <section className="card mb-7 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="kids-later" data-testid="kids-later">
-          <h2 id="kids-later" className="mb-1 text-[19px] font-bold text-ink">
+        <section className="card mb-6 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="kids-later" data-testid="kids-later">
+          <h2 id="kids-later" className="t-section mb-1 text-ink">
             Coming up
           </h2>
           <ul className="divide-y divide-crease">

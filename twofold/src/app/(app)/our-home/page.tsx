@@ -107,7 +107,7 @@ function Tasks() {
       </div>
 
       <aside aria-labelledby="share-h" className="lg:pt-1">
-        <h3 id="share-h" className="display mb-1 text-[19px]">
+        <h3 id="share-h" className="t-section mb-1 text-ink">
           Who&apos;s holding what
         </h3>
         <p className="mb-3 text-[13px] text-ink-3">A view, not a scoreboard. One task can be ten minutes or ten hours.</p>
@@ -202,7 +202,7 @@ function Shopping() {
         }}
       >
         <Icon name="plus" className="text-ink-3" />
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={600} placeholder={`Add to ${list?.name ?? "the list"}: milk, eggs, bananas…`} aria-label="Add to the list" className="h-10 flex-1 bg-transparent text-[16px] focus:outline-none" />
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={600} placeholder="Milk, eggs, bananas…" aria-label="Add to the list" className="h-10 flex-1 bg-transparent text-[16px] focus:outline-none" />
         <Button size="sm" tone="ink" type="submit" disabled={!text.trim()}>
           Add
         </Button>

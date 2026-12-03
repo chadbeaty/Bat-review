@@ -15,7 +15,7 @@ import { useClientValue } from "@/lib/useClient";
 function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
     <section id={id} className="mb-8" aria-labelledby={`${title}-h`}>
-      <h2 id={`${title}-h`} className="display mb-2 text-[21px]">
+      <h2 id={`${title}-h`} className="t-section mb-2 text-ink">
         {title}
       </h2>
       <div className="sheet px-4 py-2">{children}</div>

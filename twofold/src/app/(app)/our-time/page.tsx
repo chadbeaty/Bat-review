@@ -9,7 +9,7 @@ import { ReminderRow, ReminderSheet, TaskRow } from "@/components/items";
 import { UpkeepRow } from "@/components/upkeep";
 import { Button, Empty, IconButton, InkMark, Segmented } from "@/components/ui";
 import { byTime, calendarBetween, findConflicts, span, type CalItem } from "@/lib/calendar";
-import { addDays, addMonths, formatDay, formatLongDate, formatMonth, formatTime, monthGrid, weekStart } from "@/lib/dates";
+import { addDays, addMonths, dayInSentence, formatDay, formatLongDate, formatMonth, formatTime, monthGrid, weekStart } from "@/lib/dates";
 import type { Snapshot } from "@/lib/data/types";
 
 /*
@@ -75,7 +75,7 @@ function Agenda({ items, snap, today, onMore, more }: { items: CalItem[]; snap: 
         {days.map(([date, rows]) => (
           <li key={date} className="grid gap-x-5 sm:grid-cols-[120px_1fr]">
             <div className="mb-1 sm:pt-3">
-              <p className={`display text-[19px] ${date === today ? "text-slate" : ""}`}>{formatDay(date, today)}</p>
+              <p className={`text-[16px] font-bold ${date === today ? "text-fern" : "text-ink"}`}>{formatDay(date, today)}</p>
               <p className="text-[12px] text-ink-3">{formatLongDate(date)}</p>
             </div>
             <ul className="sheet divide-y divide-crease px-4">
@@ -204,11 +204,19 @@ function WeekView({ start, items, snap, today, onDay }: { start: string; items: 
   const ids = [me.user_id, ...(partner ? [partner.user_id] : [])];
   const clashes = useClashes(items);
   return (
-    <ol className="space-y-3">
+    <ol className="space-y-2.5">
       {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d) => {
         const day = items.filter((i) => i.date === d);
         const busy = evening(items, d, ids);
         const free = busy.size === 0;
+        if (d < today && !day.length)
+          return (
+            <li key={d} className="px-4 py-1" data-testid="week-day">
+              <button className="text-[14px] text-ink-4 hover:underline" onClick={() => onDay(d)}>
+                {formatLongDate(d)} · nothing planned
+              </button>
+            </li>
+          );
         return (
           <li key={d} className="sheet px-4 py-3" data-testid="week-day">
             <div className="flex items-baseline justify-between gap-3">
@@ -323,22 +331,20 @@ function OurTime() {
             Add
           </Button>
         }
-      >
-        Both of your schedules, in one place.
-      </PageTitle>
+      />
       <div className="mb-3">
         <Segmented full label="View" value={view} onChange={(v) => go(v)} options={VIEWS} />
       </div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
         <div className="no-scrollbar min-w-0 overflow-x-auto">
           <Segmented
             label="Whose"
             value={whose}
             onChange={setWhose}
-            options={[{ value: "", label: "Both of us" }, { value: me.user_id, label: me.display_name }, ...(partner ? [{ value: partner.user_id, label: partner.display_name }] : [])]}
+            options={[{ value: "", label: "Both" }, { value: me.user_id, label: me.display_name }, ...(partner ? [{ value: partner.user_id, label: partner.display_name }] : [])]}
           />
         </div>
-        <Link href="/our-time/plan" className="press inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[14.5px] font-semibold text-fern hover:bg-fern-wash">
+        <Link href="/our-time/plan" className="press -mr-2 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2 text-[14.5px] font-semibold text-fern hover:bg-fern-wash">
           <Icon name="calendar" size={17} /> Plan the week
         </Link>
       </div>
@@ -358,16 +364,13 @@ function OurTime() {
       ) : null}
 
       {upcomingClashes.length && view === "agenda" ? (
-        <div className="mb-6 rounded-md border border-ochre/50 bg-ochre/10 px-4 py-3 text-[14px]" role="status" data-testid="clash-banner">
-          <p className="font-medium">{upcomingClashes.length === 1 ? "One overlap" : `${upcomingClashes.length} overlaps`} in the next two weeks</p>
-          <ul className="mt-1 text-ink-2">
-            {upcomingClashes.slice(0, 3).map((c) => (
-              <li key={`${c.a.key}${c.b.key}`}>
-                {formatDay(c.date, today)}: {c.a.title} ({formatTime(c.a.start)}) and {c.b.title} ({formatTime(c.b.start)})
-              </li>
-            ))}
-          </ul>
-        </div>
+        <p className="mb-5 flex items-start gap-2 rounded-[var(--radius-md)] bg-ochre-wash px-3.5 py-2.5 text-[14px] leading-snug text-ink-2" role="status" data-testid="clash-banner">
+          <Icon name="alert" size={17} className="mt-px shrink-0 text-ochre" />
+          <span>
+            <span className="font-semibold text-ink">Overlap {/^(today|tomorrow)$/.test(dayInSentence(upcomingClashes[0].date, today)) ? dayInSentence(upcomingClashes[0].date, today) : `on ${dayInSentence(upcomingClashes[0].date, today)}`}:</span> {upcomingClashes[0].a.title} ({formatTime(upcomingClashes[0].a.start)}) and {upcomingClashes[0].b.title} ({formatTime(upcomingClashes[0].b.start)})
+            {upcomingClashes.length > 1 ? <span className="text-ink-3">, plus {upcomingClashes.length - 1} more in the next two weeks</span> : null}
+          </span>
+        </p>
       ) : null}
 
       {view === "agenda" ? <Agenda items={items} snap={snap} today={today} more={range < 365} onMore={() => setRange(range + 60)} /> : null}

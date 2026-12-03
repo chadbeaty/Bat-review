@@ -34,7 +34,7 @@ export default function UsPage() {
 
       <section className="mb-10" aria-labelledby="dates-h">
         <div className="mb-2 flex items-baseline justify-between">
-          <h2 id="dates-h" className="display text-[22px]">
+          <h2 id="dates-h" className="t-section text-ink">
             Dates that matter
           </h2>
           <Button size="sm" tone="quiet" icon="plus" onClick={() => setAddingDate(true)}>
@@ -61,7 +61,7 @@ export default function UsPage() {
           return (
             <section key={s.kind} aria-labelledby={`${s.kind}-h`} className={i === 0 ? "md:col-span-2" : ""}>
               <div className="mb-1 flex items-baseline justify-between">
-                <h2 id={`${s.kind}-h`} className="display text-[22px]">
+                <h2 id={`${s.kind}-h`} className="t-section text-ink">
                   {s.title}
                 </h2>
                 <Button size="sm" tone="quiet" icon="plus" onClick={() => setAdding(s.kind)}>

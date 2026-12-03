@@ -19,7 +19,7 @@ import { planWeek } from "@/lib/weekly";
 function Section({ title, children, count }: { title: string; children: React.ReactNode; count?: number }) {
   return (
     <section className="mb-8">
-      <h2 className="display mb-2 text-[20px]">
+      <h2 className="t-section mb-2 text-ink">
         {title} {count ? <span className="text-[15px] text-ink-4 tabular">{count}</span> : null}
       </h2>
       {children}
