@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { setMode } from "@/components/household";
 import { FormError, PaperPage } from "@/components/PaperPage";
-import { Button, Label } from "@/components/ui";
+import { Button, Label, PasswordInput } from "@/components/ui";
 import { friendlyAuthError } from "@/lib/authErrors";
 import { safeNext } from "@/lib/safeNext";
 import { cloudEnabled, supabase } from "@/lib/supabase/client";
@@ -129,10 +129,8 @@ function SignIn() {
             <Label htmlFor="password" hint={view === "signup" ? "8 or more characters" : undefined}>
               Password
             </Label>
-            <input
+            <PasswordInput
               id="password"
-              className="field"
-              type="password"
               autoComplete={view === "signup" ? "new-password" : "current-password"}
               required
               minLength={view === "signup" ? 8 : undefined}

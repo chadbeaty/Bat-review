@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { setMode } from "@/components/household";
 import { FormError, PaperPage } from "@/components/PaperPage";
-import { Button, Label } from "@/components/ui";
+import { Button, Label, PasswordInput } from "@/components/ui";
 import { friendlyAuthError } from "@/lib/authErrors";
 import { supabase } from "@/lib/supabase/client";
 
@@ -35,7 +35,7 @@ export default function ResetPage() {
       <form onSubmit={save} className="space-y-4">
         <div>
           <Label htmlFor="pw" hint="8 or more characters">New password</Label>
-          <input id="pw" className="field" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="pw" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <FormError>{error}</FormError>
         <Button type="submit" size="lg" className="w-full" busy={busy} disabled={password.length < 8}>

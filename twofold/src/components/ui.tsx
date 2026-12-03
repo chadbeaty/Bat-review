@@ -343,3 +343,22 @@ export function Pill({ children, tone = "plain", className = "" }: { children: R
   };
   return <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold leading-5 ${tones[tone]} ${className}`}>{children}</span>;
 }
+
+/** A password field with a Show / Hide button inside it, so typos on a phone keyboard can be checked. */
+export function PasswordInput({ className = "", ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? "text" : "password"} autoCapitalize="none" autoCorrect="off" spellCheck={false} className={`field pr-[76px] ${className}`} />
+      <button
+        type="button"
+        onClick={() => setShown(!shown)}
+        aria-label={shown ? "Hide password" : "Show password"}
+        aria-pressed={shown}
+        className="press absolute top-1/2 right-1.5 h-9 -translate-y-1/2 rounded-full px-3 text-[14px] font-semibold text-fern hover:bg-fern-wash"
+      >
+        {shown ? "Hide" : "Show"}
+      </button>
+    </div>
+  );
+}
