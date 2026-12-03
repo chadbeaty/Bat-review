@@ -1,0 +1,277 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { AskAnswer, AskIdea } from "@/lib/ask";
+import type { CalItem } from "@/lib/calendar";
+import { addDays, formatDay, formatTime, weekdayOf, type IsoDate } from "@/lib/dates";
+import { Art } from "./Art";
+import { Icon } from "./Icon";
+import { useHousehold } from "./household";
+import { ReminderRow, ReminderSheet, TaskRow } from "./items";
+import { useToast } from "./ui";
+
+/*
+  The one box for telling TwoFold anything, everywhere in the app: type it or say it. Questions get answered as cards
+  from your own calendar and lists; everything else is sorted and shown back to you before anything is filed.
+*/
+
+type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+
+function getRecognition(): (new () => Recognition) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+/** Talk instead of type, where the phone's browser supports it. Words appear in the box as you speak. */
+export function useDictation(onText: (t: string) => void) {
+  const [supported, setSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const rec = useRef<Recognition | null>(null);
+  const cb = useRef(onText);
+  useEffect(() => {
+    cb.current = onText;
+  });
+  useEffect(() => setSupported(Boolean(getRecognition())), []);
+  function toggle() {
+    if (listening) {
+      rec.current?.stop();
+      return;
+    }
+    const R = getRecognition();
+    if (!R) return;
+    const r = new R();
+    r.lang = navigator.language || "en-US";
+    r.interimResults = true;
+    r.continuous = false;
+    r.onresult = (e) => cb.current(Array.from(e.results, (res) => res[0]?.transcript ?? "").join(" ").trim());
+    r.onend = () => setListening(false);
+    r.onerror = () => setListening(false);
+    rec.current = r;
+    setListening(true);
+    r.start();
+  }
+  return { supported, listening, toggle };
+}
+
+export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anything on your mind?", hint = "Tell TwoFold anything…", pinned = false }: { onAsk: (text: string) => Promise<boolean> | boolean; busy?: boolean; autoFocus?: boolean; label?: string | null; hint?: string; pinned?: boolean }) {
+  const [text, setText] = useState("");
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation(setText);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [text]);
+
+  async function submit() {
+    if (!text.trim() || busy) return;
+    const ok = await onAsk(text.trim());
+    if (ok) setText("");
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+      className={pinned ? "" : "card px-4 pt-4 pb-3"}
+    >
+      {label ? (
+        <label htmlFor="ask" className="mb-2 block text-[17px] font-semibold text-ink">
+          {label}
+        </label>
+      ) : null}
+      <div className={`flex items-end gap-2 rounded-[22px] border bg-paper py-1.5 pl-4 pr-1.5 transition-colors ${dictation.listening ? "border-fern" : "border-crease-2 focus-within:border-fern-2"}`}>
+        <textarea
+          id="ask"
+          ref={ref}
+          rows={1}
+          autoFocus={autoFocus}
+          value={text}
+          maxLength={2000}
+          aria-label={label ? undefined : "Tell TwoFold anything"}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+          placeholder={dictation.listening ? "Listening…" : hint}
+          className="min-h-[44px] flex-1 resize-none bg-transparent py-[10px] text-[17px] leading-snug text-ink placeholder:text-ink-4 focus:outline-none"
+        />
+        {dictation.supported ? (
+          <button
+            type="button"
+            onClick={dictation.toggle}
+            aria-label={dictation.listening ? "Stop listening" : "Say it instead"}
+            aria-pressed={dictation.listening}
+            className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors ${dictation.listening ? "bg-fern-wash text-fern" : "text-ink-3 hover:bg-paper-2"}`}
+          >
+            <Icon name="mic" size={21} />
+          </button>
+        ) : null}
+        <button
+          type="submit"
+          disabled={!text.trim() || busy}
+          aria-label="Send"
+          className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-fern text-paper transition-opacity disabled:opacity-35"
+        >
+          {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-paper border-t-transparent" aria-hidden /> : <Icon name="send" size={19} strokeWidth={2} />}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/* ── Answers ───────────────────────────────────────────────────────────────────────────────────── */
+
+/** The next Friday after today (a sensible default evening for a date). */
+export function nextFriday(today: IsoDate): IsoDate {
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(today, i);
+    if (weekdayOf(d) === "FR") return d;
+  }
+  return addDays(today, 7);
+}
+
+function EventLine({ item }: { item: CalItem }) {
+  const { memberById } = useHousehold();
+  const who = memberById(item.who);
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <span className="w-[62px] shrink-0 text-[13.5px] font-semibold tabular text-ink-2">{item.start ? formatTime(item.start) : "All day"}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15.5px] leading-snug text-ink">{item.title}</span>
+        {item.location ? <span className="block truncate text-[13px] text-ink-3">{item.location}</span> : null}
+      </span>
+      {who ? (
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `var(--color-${who.ink})` }} title={who.display_name} aria-label={`For ${who.display_name}`} />
+      ) : null}
+    </li>
+  );
+}
+
+export function IdeaCard({ idea, date, wide = false }: { idea: AskIdea; date?: IsoDate | null; wide?: boolean }) {
+  const { insert, update, today, snap } = useHousehold();
+  const toast = useToast();
+  const [planning, setPlanning] = useState(false);
+  const saved = idea.saved || snap.notes.some((n) => !n.deleted_at && n.kind === "date_idea" && n.title.toLowerCase() === idea.title.toLowerCase());
+  const on = date ?? nextFriday(today);
+  return (
+    <li className={`card flex shrink-0 snap-start flex-col overflow-hidden ${wide ? "w-full" : "w-[232px]"}`} data-testid="idea-card">
+      <Art kind={idea.art} className="block aspect-[16/10] w-full" />
+      <div className="flex flex-1 flex-col px-4 pt-3 pb-4">
+        <p className="text-[16.5px] font-semibold leading-snug text-ink">{idea.title}</p>
+        <p className="mt-0.5 text-[13px] text-ink-3">{saved ? "On your idea list" : "An idea to try"}</p>
+        <div className="mt-auto flex gap-2 pt-3">
+          <button onClick={() => setPlanning(true)} className="press h-10 flex-1 rounded-full bg-ink px-3 text-[14px] font-semibold text-paper">
+            Plan it
+          </button>
+          {!saved ? (
+            <button
+              onClick={() => {
+                const n = insert("notes", { kind: "date_idea", title: idea.title, body: null, on_date: null, is_private: false });
+                toast({ text: "Saved to your ideas.", tone: "ok", action: { label: "Undo", run: () => update("notes", n, { deleted_at: new Date().toISOString() }) } });
+              }}
+              aria-label={`Save idea: ${idea.title}`}
+              className="press grid h-10 w-10 place-items-center rounded-full border border-crease-2 text-ink-2 hover:border-ink-4"
+            >
+              <Icon name="heart" size={18} />
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {planning ? <ReminderSheet onClose={() => setPlanning(false)} initial={{ title: idea.title, kind: "event", remind_on: on, remind_time: "19:00", end_time: "21:00" }} /> : null}
+    </li>
+  );
+}
+
+export function FreeEvenings({ dates, title = "Free evenings" }: { dates: IsoDate[]; title?: string }) {
+  const { today } = useHousehold();
+  const [plan, setPlan] = useState<IsoDate | null>(null);
+  if (!dates.length) return null;
+  return (
+    <div className="card px-4 py-3.5" data-testid="ask-free">
+      <p className="mb-2 text-[14px] font-semibold text-ink-2">{title}</p>
+      <div className="flex flex-wrap gap-2">
+        {dates.map((d) => (
+          <button key={d} onClick={() => setPlan(d)} className="press inline-flex h-10 items-center gap-1.5 rounded-full bg-fern-wash px-4 text-[14px] font-semibold text-fern">
+            <Icon name="heart" size={15} /> {formatDay(d, today)}
+          </button>
+        ))}
+      </div>
+      {plan ? <ReminderSheet onClose={() => setPlan(null)} initial={{ title: "Date night", kind: "event", remind_on: plan, remind_time: "19:00", end_time: "21:00" }} /> : null}
+    </div>
+  );
+}
+
+export function AnswerCards({ answer }: { answer: AskAnswer }) {
+  const { today } = useHousehold();
+  return (
+    <div className="space-y-3" data-testid="ask-answer">
+      {answer.days?.map((d) => (
+        <div key={d.date} className="card px-4 py-3">
+          <p className="flex items-baseline justify-between text-[14px] font-semibold text-ink-2">
+            <span>{formatDay(d.date, today)}</span>
+            <Link href={`/our-time?view=day&date=${d.date}`} className="text-[13px] font-semibold text-fern">
+              Open
+            </Link>
+          </p>
+          {d.items.length ? (
+            <ul className="divide-y divide-crease">
+              {d.items.map((i) => (
+                <EventLine key={i.key} item={i} />
+              ))}
+            </ul>
+          ) : (
+            <p className="py-2 text-[15px] text-ink-3">Nothing planned.</p>
+          )}
+        </div>
+      ))}
+      {answer.free?.length && answer.intent !== "idea" ? <FreeEvenings dates={answer.free} title="Free evenings for a plan" /> : null}
+      {answer.ideas?.length ? (
+        <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Ideas">
+          {answer.ideas.map((i) => (
+            <IdeaCard key={i.title} idea={i} date={answer.free?.[0]} />
+          ))}
+        </ul>
+      ) : null}
+      {answer.intent === "idea" && answer.free?.length ? <FreeEvenings dates={answer.free} title="You're both free" /> : null}
+      {answer.tasks?.length ? (
+        <div className="card px-4">
+          <ul className="divide-y divide-crease">
+            {answer.tasks.map((t) => (
+              <TaskRow key={t.id} task={t} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {answer.shopping ? (
+        <Link href="/our-home?tab=shopping" className="card press flex items-center gap-3 px-4 py-3.5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-walnut-wash text-walnut">
+            <Icon name="cart" size={20} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-semibold text-ink">{answer.shopping.count ? `${answer.shopping.count} on the shopping list` : "Shopping list"}</span>
+            <span className="block truncate text-[13.5px] text-ink-3">{answer.shopping.names.join(", ") || "Nothing on it yet"}</span>
+          </span>
+          <Icon name="chevron" className="text-ink-4" />
+        </Link>
+      ) : null}
+      {answer.bills?.length ? (
+        <div className="card px-4">
+          <ul className="divide-y divide-crease">
+            {answer.bills.map((b) => (
+              <ReminderRow key={b.reminder.id} reminder={b.reminder} on={b.on} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}

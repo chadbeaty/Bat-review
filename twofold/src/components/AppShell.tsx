@@ -5,17 +5,18 @@ import { useEffect, useMemo, useState } from "react";
 import { formatTime, upcomingOccurrence } from "@/lib/dates";
 import { DEMO_MAYA, DEMO_THEO } from "@/lib/data/demo";
 import { setDemoUser } from "@/lib/data/local";
-import { Wordmark } from "./Brand";
+import { Mark, Wordmark } from "./Brand";
 import { Icon, type IconName } from "./Icon";
 import { useHousehold, type Sync } from "./household";
-import { InkMark, Sheet, useToast } from "./ui";
+import { PairMark, Sheet, useToast } from "./ui";
 
-export const NAV: { href: string; label: string; icon: IconName; tone: string }[] = [
-  { href: "/home", label: "Home", icon: "home", tone: "var(--color-ink)" },
-  { href: "/brain", label: "The Brain", icon: "brain", tone: "var(--color-fern)" },
-  { href: "/our-home", label: "Our Home", icon: "house", tone: "var(--color-walnut)" },
-  { href: "/our-time", label: "Our Time", icon: "time", tone: "var(--color-slate)" },
-  { href: "/us", label: "Us", icon: "us", tone: "var(--color-rose)" },
+/* Five places, in everyday words. Ask sits in the middle, within reach of either thumb. */
+export const NAV: { href: string; label: string; icon: IconName; center?: boolean }[] = [
+  { href: "/home", label: "Today", icon: "sun" },
+  { href: "/our-time", label: "Calendar", icon: "calendar" },
+  { href: "/brain", label: "Ask", icon: "spark", center: true },
+  { href: "/our-home", label: "Lists", icon: "checklist" },
+  { href: "/us", label: "Us", icon: "heart" },
 ];
 
 function SyncDot({ sync, pending }: { sync: Sync; pending: number }) {
@@ -29,7 +30,7 @@ function SyncDot({ sync, pending }: { sync: Sync; pending: number }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-3" role="status" aria-live="polite" data-sync={sync}>
       <span className={`h-2 w-2 rounded-full ${sync === "saving" ? "pulse-dot" : ""}`} style={{ background: s.color }} />
-      <span className={sync === "live" ? "sr-only sm:not-sr-only" : ""}>{s.text}</span>
+      <span className={sync === "live" ? "sr-only" : ""}>{s.text}</span>
     </span>
   );
 }
@@ -40,9 +41,9 @@ function Notifications() {
   const unread = snap.notifications.filter((n) => !n.read_at);
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-label={`Notifications${unread.length ? `, ${unread.length} new` : ""}`} className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-paper-2">
-        <Icon name="bell" />
-        {unread.length ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-walnut" /> : null}
+      <button onClick={() => setOpen(true)} aria-label={`Notifications${unread.length ? `, ${unread.length} new` : ""}`} className="press relative inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-2 hover:bg-paper-2">
+        <Icon name="bell" size={22} />
+        {unread.length ? <span className="pop absolute right-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-fern px-1 text-[11px] font-bold text-paper ring-2 ring-linen">{unread.length}</span> : null}
       </button>
       <Sheet
         open={open}
@@ -50,18 +51,18 @@ function Notifications() {
           setOpen(false);
           for (const n of unread) update("notifications", n, { read_at: new Date().toISOString() });
         }}
-        title="For you"
+        title="Notifications"
       >
         {snap.notifications.length === 0 ? (
-          <p className="py-6 text-center text-ink-3">Nothing new. When your partner hands you something, it shows up here.</p>
+          <p className="py-8 text-center text-[15px] text-ink-3">You&apos;re all caught up.</p>
         ) : (
           <ul className="divide-y divide-crease">
             {snap.notifications.slice(0, 20).map((n) => (
               <li key={n.id} className="flex items-start gap-3 py-3">
-                <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-walnut"}`} />
+                <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-fern"}`} />
                 <div className="min-w-0">
                   {n.link ? (
-                    <Link href={n.link} onClick={() => setOpen(false)} className="text-ink hover:underline">
+                    <Link href={n.link} onClick={() => setOpen(false)} className="text-[15.5px] text-ink hover:underline">
                       {n.title}
                     </Link>
                   ) : (
@@ -83,8 +84,8 @@ function DemoBar() {
   if (mode !== "demo") return null;
   const other = partner;
   return (
-    <div className="flex items-center justify-center gap-2 bg-ink px-4 py-1.5 text-[12.5px] text-paper/85">
-      <span>Demo household · you&apos;re {me.display_name}</span>
+    <div className="flex items-center justify-center gap-2 bg-ink px-4 py-1.5 text-[13px] text-paper/85">
+      <span>Demo · you&apos;re {me.display_name}</span>
       {other ? (
         <button
           className="underline underline-offset-4 decoration-paper/40 hover:text-paper"
@@ -144,7 +145,7 @@ function useDueReminders() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { me, sync, pending, snap } = useHousehold();
+  const { me, partner, sync, pending, snap } = useHousehold();
   useDueReminders();
   const active = useMemo(() => NAV.find((n) => pathname?.startsWith(n.href))?.href, [pathname]);
 
@@ -153,72 +154,84 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <div className="min-h-dvh grain">
+    <div className="min-h-dvh">
       <DemoBar />
-      <div className="mx-auto flex max-w-[1240px]">
+      <div className="mx-auto flex max-w-[1200px]">
         {/* Desktop rail */}
-        <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col border-r border-crease px-5 py-6 lg:flex">
-          <Link href="/home" className="mb-8 block">
+        <aside className="sticky top-0 hidden h-dvh w-[240px] shrink-0 flex-col px-5 py-7 lg:flex">
+          <Link href="/home" className="mb-10 block px-3">
             <Wordmark size={24} />
           </Link>
-          <p className="eyebrow mb-3 truncate">{snap.household.name}</p>
-          <nav aria-label="Main" className="flex flex-col gap-0.5">
-            {NAV.map((n) => (
-              <Link
-                key={n.href}
-                href={n.href}
-                aria-current={active === n.href ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-[15px] transition-colors ${active === n.href ? "bg-paper text-ink shadow-[0_1px_0_var(--color-crease)]" : "text-ink-2 hover:bg-paper/60"}`}
-              >
-                <span style={{ color: active === n.href ? n.tone : undefined }}>
-                  <Icon name={n.icon} />
-                </span>
-                {n.label}
-              </Link>
-            ))}
+          <nav aria-label="Main" className="flex flex-col gap-1">
+            {NAV.map((n) => {
+              const on = active === n.href;
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  aria-current={on ? "page" : undefined}
+                  className={`press flex items-center gap-3 rounded-full px-4 py-3 text-[16px] font-semibold transition-colors ${on ? "bg-paper text-ink shadow-[var(--shadow-card)]" : "text-ink-3 hover:bg-paper/70 hover:text-ink-2"}`}
+                >
+                  <span className={on ? "text-fern" : ""}>
+                    <Icon name={n.icon} size={22} strokeWidth={on ? 2 : 1.7} />
+                  </span>
+                  {n.label}
+                </Link>
+              );
+            })}
           </nav>
-          <div className="mt-auto flex items-center justify-between">
-            <Link href="/settings" className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[14px] text-ink-2 hover:bg-paper/60">
-              <InkMark member={me} size={26} />
-              Settings
-            </Link>
-            <SyncDot sync={sync} pending={pending} />
-          </div>
+          <Link href="/settings" className="press mt-auto flex items-center gap-3 rounded-full px-3 py-2 text-[15px] font-medium text-ink-2 hover:bg-paper/70">
+            <PairMark a={me} b={partner} size={30} />
+            <span className="truncate">{snap.household.name}</span>
+          </Link>
         </aside>
 
         <div className="min-w-0 flex-1">
-          {/* Phone top bar */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-crease/70 bg-linen/90 px-4 backdrop-blur-md lg:h-16 lg:px-8">
-            <Link href="/home" className="lg:hidden" aria-label="TwoFold home">
-              <Wordmark size={20} />
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between bg-linen/85 px-4 backdrop-blur-xl sm:px-6 lg:px-10">
+            <Link href="/home" className="press lg:invisible" aria-label="TwoFold, today">
+              <Mark size={26} />
             </Link>
-            <span className="hidden lg:block" />
             <div className="flex items-center gap-1">
-              <span className="mr-1 lg:hidden">
-                <SyncDot sync={sync} pending={pending} />
-              </span>
+              {sync !== "live" ? (
+                <span className="mr-1">
+                  <SyncDot sync={sync} pending={pending} />
+                </span>
+              ) : (
+                <span className="sr-only">
+                  <SyncDot sync={sync} pending={pending} />
+                </span>
+              )}
               <Notifications />
-              <Link href="/settings" aria-label="Settings" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-paper-2 lg:hidden">
-                <InkMark member={me} size={28} />
+              <Link href="/settings" aria-label="You, your partner and settings" className="press ml-1 inline-flex h-11 items-center rounded-full px-1 hover:bg-paper-2">
+                <PairMark a={me} b={partner} size={32} />
               </Link>
             </div>
           </header>
-          <main className="px-4 pb-[calc(var(--nav-h)+var(--safe-b)+28px)] pt-5 sm:px-6 lg:px-10 lg:pb-16 lg:pt-8">{children}</main>
+          <main className="px-4 pb-[calc(var(--nav-h)+var(--safe-b)+32px)] pt-2 sm:px-6 lg:px-10 lg:pb-16 lg:pt-4">{children}</main>
         </div>
       </div>
 
-      {/* Phone tab bar: one-handed reach */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-crease bg-paper/95 pb-[var(--safe-b)] backdrop-blur-md lg:hidden">
-        <ul className="mx-auto flex h-[var(--nav-h)] max-w-lg items-stretch justify-around px-1">
+      {/* Phone tab bar: one-handed reach, Ask in the middle */}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-crease/80 bg-paper/90 pb-[var(--safe-b)] backdrop-blur-xl lg:hidden">
+        <ul className="mx-auto flex h-[var(--nav-h)] max-w-md items-stretch justify-around px-2">
           {NAV.map((n) => {
             const on = active === n.href;
+            if (n.center)
+              return (
+                <li key={n.href} className="flex flex-1 justify-center">
+                  <Link href={n.href} aria-current={on ? "page" : undefined} className="press -mt-5 flex flex-col items-center gap-1 text-[12px] font-semibold" style={{ color: on ? "var(--color-fern)" : "var(--color-ink-3)" }}>
+                    <span className="grid h-[58px] w-[58px] place-items-center rounded-full bg-fern text-paper shadow-[0_8px_20px_-8px_rgba(61,95,76,0.7)] ring-4 ring-paper">
+                      <Icon name="spark" size={26} strokeWidth={1.9} />
+                    </span>
+                    <span>{n.label}</span>
+                  </Link>
+                </li>
+              );
             return (
               <li key={n.href} className="flex-1">
-                <Link href={n.href} aria-current={on ? "page" : undefined} className="flex h-full flex-col items-center justify-center gap-1 text-[11px]" style={{ color: on ? n.tone : "var(--color-ink-3)" }}>
-                  <span className={`flex h-8 w-12 items-center justify-center rounded-full transition-colors ${on ? "bg-linen" : ""}`}>
-                    <Icon name={n.icon} size={22} strokeWidth={on ? 1.9 : 1.6} />
-                  </span>
-                  <span className={on ? "font-medium" : ""}>{n.label}</span>
+                <Link href={n.href} aria-current={on ? "page" : undefined} className="press flex h-full flex-col items-center justify-center gap-1 text-[12px] font-semibold" style={{ color: on ? "var(--color-ink)" : "var(--color-ink-4)" }}>
+                  <Icon name={n.icon} size={25} strokeWidth={on ? 2.1 : 1.7} className={on ? "text-fern" : ""} />
+                  <span>{n.label}</span>
                 </Link>
               </li>
             );
@@ -229,16 +242,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PageTitle({ eyebrow, title, children, tone }: { eyebrow?: string; title: React.ReactNode; children?: React.ReactNode; tone?: string }) {
+/** Screen title: one big word or two, an optional short line, and at most one action on the right. */
+export function PageTitle({ title, children, action }: { eyebrow?: string; title: React.ReactNode; children?: React.ReactNode; tone?: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-6 settle">
-      {eyebrow ? (
-        <p className="eyebrow mb-1.5" style={tone ? { color: tone } : undefined}>
-          {eyebrow}
-        </p>
-      ) : null}
-      <h1 className="display text-[32px] font-normal sm:text-[40px]">{title}</h1>
-      {children ? <div className="mt-2 max-w-2xl text-[15px] text-ink-2">{children}</div> : null}
+    <div className="settle mb-6 flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="display text-[36px] font-normal sm:text-[42px]">{title}</h1>
+        {children ? <div className="mt-1 max-w-xl text-[15.5px] text-ink-3">{children}</div> : null}
+      </div>
+      {action ? <div className="shrink-0 pb-1">{action}</div> : null}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { completeReminder, completeTask, snoozeReminder } from "@/lib/data/ops";
 import type { Reminder, ShoppingItem, Task } from "@/lib/data/types";
 import { Icon } from "./Icon";
 import { useHousehold } from "./household";
-import { Button, Check, InkMark, Label, Pill, Segmented, Sheet, Toggle, useToast } from "./ui";
+import { Button, Check, InkMark, Label, More, Pill, Segmented, Sheet, Toggle, useToast } from "./ui";
 
 /* ── Recurrence choices people actually use ──────────────────────────────────────────────────── */
 
@@ -49,8 +49,39 @@ function OwnerPicker({ value, onChange, label = "Who's on it" }: { value: string
       label={label}
       value={value ?? ""}
       onChange={(v) => onChange(v || null)}
-      options={[{ value: "", label: "Either of us" }, { value: me.user_id, label: me.display_name }, ...(partner ? [{ value: partner.user_id, label: partner.display_name }] : [])]}
+      options={[{ value: "", label: "Either" }, { value: me.user_id, label: me.display_name }, ...(partner ? [{ value: partner.user_id, label: partner.display_name }] : [])]}
+      full
     />
+  );
+}
+
+/** Today / Tomorrow / pick a date: the common answers are one tap. */
+export function DayChoice({ id, value, onChange, allowNone = false }: { id: string; value: string | null; onChange: (v: string | null) => void; allowNone?: boolean }) {
+  const { today } = useHousehold();
+  const tomorrow = addDays(today, 1);
+  const quick = value === today ? "today" : value === tomorrow ? "tomorrow" : value ? "pick" : "none";
+  const [picking, setPicking] = useState(quick === "pick");
+  const chip = (on: boolean) => `press h-11 rounded-full border px-4 text-[15px] font-medium ${on ? "border-fern bg-fern text-paper" : "border-crease-2 bg-paper text-ink-2"}`;
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="When">
+        {allowNone ? (
+          <button type="button" aria-pressed={quick === "none" && !picking} className={chip(quick === "none" && !picking)} onClick={() => { setPicking(false); onChange(null); }}>
+            Anytime
+          </button>
+        ) : null}
+        <button type="button" aria-pressed={quick === "today"} className={chip(quick === "today")} onClick={() => { setPicking(false); onChange(today); }}>
+          Today
+        </button>
+        <button type="button" aria-pressed={quick === "tomorrow"} className={chip(quick === "tomorrow")} onClick={() => { setPicking(false); onChange(tomorrow); }}>
+          Tomorrow
+        </button>
+        <button type="button" aria-pressed={picking || quick === "pick"} className={chip(picking || quick === "pick")} onClick={() => setPicking(true)}>
+          {quick === "pick" && value ? formatDay(value, today) : "Pick a date"}
+        </button>
+      </div>
+      {picking || quick === "pick" ? <input id={id} type="date" className="field" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} aria-label="Date" /> : <input id={id} type="hidden" value={value ?? ""} readOnly />}
+    </div>
   );
 }
 
@@ -99,29 +130,30 @@ export function TaskRow({ task, showCategory = true }: { task: Task; showCategor
   }
 
   return (
-    <li className="group flex items-start gap-3 py-3" data-testid="task-row">
-      <Check done={done} onToggle={toggle} label={`${done ? "Reopen" : "Complete"} ${task.title}`} ink={assignee ? `var(--color-${assignee.ink})` : "var(--color-ink)"} />
+    <li className={`group flex items-center gap-3.5 py-3.5 ${done ? "done-out" : ""}`} data-testid="task-row">
+      <Check done={done} onToggle={toggle} label={`${done ? "Reopen" : "Complete"} ${task.title}`} ink={assignee ? `var(--color-${assignee.ink})` : "var(--color-fern)"} />
       <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(true)}>
-        <span className={`block text-[15.5px] leading-snug ${done ? "text-ink-4 line-through decoration-ink-4/60" : "text-ink"}`}>{task.title}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] text-ink-3">
-          {task.due_date ? (
-            <span className={overdue ? "text-ochre font-medium" : ""}>
-              {formatDay(task.due_date, today)}
-              {task.due_time ? ` · ${formatTime(task.due_time)}` : ""}
-            </span>
-          ) : null}
-          {task.recurrence ? (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="repeat" size={13} />
-              {describeRecurrence(task.recurrence)}
-            </span>
-          ) : null}
-          {showCategory ? <span>{CATEGORY_LABEL[task.category]}</span> : null}
-          {task.priority === "high" && !done ? <span className="text-walnut">Important</span> : null}
-          {comments ? <span>{comments} note{comments > 1 ? "s" : ""}</span> : null}
-        </span>
+        <span className={`block text-[16.5px] leading-snug transition-colors ${done ? "text-ink-4 line-through decoration-ink-4/60" : "text-ink"}`}>{task.title}</span>
+        {task.due_date || task.recurrence || comments || (task.priority === "high" && !done) ? (
+          <span className="mt-0.5 flex items-center gap-2 text-[13.5px] text-ink-3">
+            {task.priority === "high" && !done ? <span className="h-2 w-2 shrink-0 rounded-full bg-walnut" title="Important" aria-label="Important" /> : null}
+            {task.due_date ? (
+              <span className={overdue ? "font-semibold text-ochre" : ""}>
+                {formatDay(task.due_date, today)}
+                {task.due_time ? ` · ${formatTime(task.due_time)}` : ""}
+              </span>
+            ) : null}
+            {task.recurrence ? <Icon name="repeat" size={14} title={describeRecurrence(task.recurrence)} /> : null}
+            {comments ? (
+              <span className="inline-flex items-center gap-0.5">
+                <Icon name="chat" size={14} /> {comments}
+              </span>
+            ) : null}
+            {showCategory ? <span className="sr-only">{CATEGORY_LABEL[task.category]}</span> : null}
+          </span>
+        ) : null}
       </button>
-      <InkMark member={assignee} size={26} className="mt-1" />
+      <InkMark member={assignee} size={30} />
       {editing ? <TaskSheet task={task} onClose={() => setEditing(false)} /> : null}
     </li>
   );
@@ -162,7 +194,7 @@ export function TaskSheet({ task, onClose, initial }: { task?: Task; onClose: ()
     <Sheet
       open
       onClose={onClose}
-      title={task ? "Task" : "New task"}
+      title={task ? "To-do" : "New to-do"}
       footer={
         <div className="flex items-center justify-between gap-3">
           {task ? (
@@ -172,13 +204,13 @@ export function TaskSheet({ task, onClose, initial }: { task?: Task; onClose: ()
           ) : (
             <span />
           )}
-          <Button tone="ink" onClick={save} disabled={!t.title?.trim()}>
-            {task ? "Save" : "Add task"}
+          <Button tone="fern" size="lg" onClick={save} disabled={!t.title?.trim()}>
+            {task ? "Save" : "Add to-do"}
           </Button>
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div>
           <Label htmlFor="task-title">What needs doing</Label>
           <input id="task-title" data-autofocus className="field" value={t.title ?? ""} maxLength={200} onChange={(e) => setT({ ...t, title: e.target.value })} onKeyDown={(e) => e.key === "Enter" && save()} />
@@ -187,21 +219,27 @@ export function TaskSheet({ task, onClose, initial }: { task?: Task; onClose: ()
           <Label>Who&apos;s on it</Label>
           <OwnerPicker value={t.assignee_id ?? null} onChange={(v) => setT({ ...t, assignee_id: v })} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="task-date">Due</Label>
-            <input id="task-date" type="date" className="field" value={t.due_date ?? ""} onChange={(e) => setT({ ...t, due_date: e.target.value || null })} />
-          </div>
-          <div>
-            <Label htmlFor="task-time" hint="optional">
-              Time
-            </Label>
-            <input id="task-time" type="time" className="field" disabled={!t.due_date} value={t.due_time?.slice(0, 5) ?? ""} onChange={(e) => setT({ ...t, due_time: e.target.value || null })} />
-          </div>
+        <div>
+          <Label htmlFor="task-date">When</Label>
+          <DayChoice id="task-date" value={t.due_date ?? null} onChange={(v) => setT({ ...t, due_date: v })} allowNone />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <More open={Boolean(task && (task.due_time || task.recurrence || task.notes || task.priority !== "normal"))}>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="task-time">Time</Label>
+              <input id="task-time" type="time" className="field" disabled={!t.due_date} value={t.due_time?.slice(0, 5) ?? ""} onChange={(e) => setT({ ...t, due_time: e.target.value || null })} />
+            </div>
+            <div>
+              <Label htmlFor="task-repeat">Repeats</Label>
+              <RepeatSelect id="task-repeat" value={t.recurrence ?? null} onChange={(r) => setT({ ...t, recurrence: r, due_date: r && !t.due_date ? today : t.due_date })} />
+            </div>
+          </div>
           <div>
-            <Label htmlFor="task-cat">Category</Label>
+            <Label>Priority</Label>
+            <Segmented label="Priority" value={t.priority ?? "normal"} onChange={(v) => setT({ ...t, priority: v })} options={[{ value: "low", label: "Whenever" }, { value: "normal", label: "Normal" }, { value: "high", label: "Important" }]} />
+          </div>
+          <div>
+            <Label htmlFor="task-cat">Kind</Label>
             <select id="task-cat" className="field" value={t.category} onChange={(e) => setT({ ...t, category: e.target.value as Task["category"] })}>
               {TASK_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -211,23 +249,13 @@ export function TaskSheet({ task, onClose, initial }: { task?: Task; onClose: ()
             </select>
           </div>
           <div>
-            <Label htmlFor="task-repeat">Repeats</Label>
-            <RepeatSelect id="task-repeat" value={t.recurrence ?? null} onChange={(r) => setT({ ...t, recurrence: r, due_date: r && !t.due_date ? today : t.due_date })} />
+            <Label htmlFor="task-notes">Notes</Label>
+            <textarea id="task-notes" rows={2} className="field resize-none" value={t.notes ?? ""} maxLength={4000} onChange={(e) => setT({ ...t, notes: e.target.value })} />
           </div>
-        </div>
-        <div>
-          <Label>Priority</Label>
-          <Segmented label="Priority" value={t.priority ?? "normal"} onChange={(v) => setT({ ...t, priority: v })} options={[{ value: "low", label: "Whenever" }, { value: "normal", label: "Normal" }, { value: "high", label: "Important" }]} />
-        </div>
-        <div>
-          <Label htmlFor="task-notes" hint="optional">
-            Notes
-          </Label>
-          <textarea id="task-notes" rows={2} className="field resize-none" value={t.notes ?? ""} maxLength={4000} onChange={(e) => setT({ ...t, notes: e.target.value })} />
-        </div>
+        </More>
         {task ? (
-          <div className="border-t border-crease pt-4">
-            <p className="mb-2 text-[13px] font-medium text-ink-2">Between you two</p>
+          <div className="border-t border-crease pt-5">
+            <p className="mb-2 text-[14px] font-semibold text-ink-2">Notes between you</p>
             {comments.length ? (
               <ul className="mb-3 space-y-2.5">
                 {comments.map((c) => (
@@ -265,17 +293,18 @@ export function ShoppingRow({ item }: { item: ShoppingItem }) {
   const { update, me, memberById } = useHousehold();
   const [editing, setEditing] = useState(false);
   return (
-    <li className="flex items-center gap-3 py-2.5" data-testid="shopping-row">
+    <li className="flex items-center gap-3.5 py-3" data-testid="shopping-row">
       <Check
+        size={30}
         done={item.purchased}
         label={`${item.purchased ? "Put back" : "Got"} ${item.name}`}
-        ink="var(--color-walnut)"
+        ink="var(--color-fern)"
         onToggle={() => update("shopping_items", item, item.purchased ? { purchased: false, purchased_at: null, purchased_by: null } : { purchased: true, purchased_at: new Date().toISOString(), purchased_by: me.user_id })}
       />
       <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(true)}>
-        <span className={`text-[15.5px] ${item.purchased ? "text-ink-4 line-through decoration-ink-4/60" : "text-ink"}`}>{item.name}</span>
-        {item.quantity ? <span className="ml-2 text-[13px] text-ink-3 tabular">× {item.quantity}</span> : null}
-        {item.notes ? <span className="block text-[12.5px] text-ink-3">{item.notes}</span> : null}
+        <span className={`text-[17px] ${item.purchased ? "text-ink-4 line-through decoration-ink-4/60" : "text-ink"}`}>{item.name}</span>
+        {item.quantity ? <span className="ml-2 rounded-full bg-paper-2 px-2 py-0.5 text-[13px] font-semibold text-ink-2 tabular">{item.quantity}</span> : null}
+        {item.notes ? <span className="block truncate text-[13.5px] text-ink-3">{item.notes}</span> : null}
       </button>
       {item.recurring ? <Icon name="repeat" size={15} className="text-ink-4" title="One of our usuals" /> : null}
       {item.assignee_id ? <InkMark member={memberById(item.assignee_id)} size={22} /> : null}
@@ -355,17 +384,18 @@ function ShoppingSheet({ item, onClose }: { item: ShoppingItem; onClose: () => v
 
 /* ── Reminders ───────────────────────────────────────────────────────────────────────────────── */
 
-const KIND_TONE: Record<Reminder["kind"], "slate" | "rose" | "ochre" | "plain" | "fern"> = {
-  general: "plain",
-  birthday: "rose",
-  anniversary: "rose",
-  appointment: "slate",
-  bill: "ochre",
-  deadline: "ochre",
-  event: "slate",
-  renewal: "ochre",
-  school: "slate",
-  activity: "slate",
+/* The date tile is the only color an event gets: soft and sparing. */
+const KIND_TILE: Record<Reminder["kind"], string> = {
+  general: "bg-paper-2 text-ink-2",
+  birthday: "bg-rose-wash text-rose",
+  anniversary: "bg-rose-wash text-rose",
+  appointment: "bg-slate-wash text-slate",
+  bill: "bg-ochre-wash text-ochre",
+  deadline: "bg-ochre-wash text-ochre",
+  event: "bg-fern-wash text-fern",
+  renewal: "bg-ochre-wash text-ochre",
+  school: "bg-slate-wash text-slate",
+  activity: "bg-fern-wash text-fern",
 };
 export const KIND_LABEL: Record<Reminder["kind"], string> = { general: "Reminder", birthday: "Birthday", anniversary: "Anniversary", appointment: "Appointment", bill: "Bill", deadline: "Deadline", event: "Event", renewal: "Renewal", school: "School", activity: "Activity" };
 
@@ -376,39 +406,33 @@ export function ReminderRow({ reminder, on, clash }: { reminder: Reminder; on?: 
   const date = on ?? upcomingOccurrence(reminder.remind_on, reminder.recurrence, today);
   const [, m, d] = date.split("-");
   const month = new Date(`${date}T12:00:00Z`).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+  const isToday = date === today;
+  const isMoney = MONEY_KINDS.includes(reminder.kind);
+  const meta = [reminder.remind_time ? `${formatTime(reminder.remind_time)}${reminder.end_time ? `–${formatTime(reminder.end_time)}` : ""}` : null, reminder.location].filter(Boolean).join(" · ");
   return (
-    <li className="flex items-center gap-3 py-3" data-testid="reminder-row">
-      <div className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md border ${date === today ? "border-slate bg-slate text-paper" : "border-crease bg-paper"}`} aria-hidden>
-        <span className="text-[10.5px] uppercase leading-none tracking-wide opacity-75">{month}</span>
-        <span className="display text-[20px] leading-tight tabular">{Number(d)}</span>
+    <li className="flex items-center gap-3.5 py-3.5" data-testid="reminder-row">
+      <div className={`flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-[14px] ${isToday ? "bg-fern text-paper" : KIND_TILE[reminder.kind]}`} aria-hidden>
+        <span className="text-[11px] font-bold uppercase leading-none tracking-wide opacity-80">{month}</span>
+        <span className="text-[21px] font-bold leading-tight tabular">{Number(d)}</span>
         <span className="sr-only">{m}</span>
       </div>
       <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(true)}>
-        <span className="block text-[15.5px] text-ink">{reminder.title}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-3">
-          <span>{formatDay(date, today)}</span>
-          {reminder.remind_time ? <span>{formatTime(reminder.remind_time)}{reminder.end_time ? `–${formatTime(reminder.end_time)}` : ""}</span> : null}
-          {reminder.amount != null ? <span className="tabular text-ink-2">{money(reminder.amount)}</span> : null}
-          {reminder.location ? (
-            <span className="inline-flex items-center gap-0.5">
-              <Icon name="pin" size={12} /> {reminder.location}
-            </span>
-          ) : null}
-          {reminder.snoozed_until && new Date(reminder.snoozed_until) > new Date() ? <span>Snoozed</span> : null}
-          {clash ? <span className="font-medium text-ochre">Overlaps {clash}</span> : null}
-          {reminder.recurrence ? (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="repeat" size={13} /> {describeRecurrence(reminder.recurrence)}
-            </span>
-          ) : null}
+        <span className="block text-[16.5px] leading-snug text-ink">{reminder.title}</span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13.5px] text-ink-3">
+          <span className="shrink-0">{formatDay(date, today)}</span>
+          {meta ? <span className="truncate">{meta}</span> : null}
+          {reminder.recurrence ? <Icon name="repeat" size={14} className="shrink-0" title={describeRecurrence(reminder.recurrence)} /> : null}
+          {reminder.snoozed_until && new Date(reminder.snoozed_until) > new Date() ? <span className="shrink-0">Snoozed</span> : null}
+          <span className="sr-only">{KIND_LABEL[reminder.kind]}</span>
         </span>
+        {clash ? <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-ochre-wash px-2 py-0.5 text-[12.5px] font-semibold text-ochre">Overlaps {clash}</span> : null}
       </button>
-      <Pill tone={KIND_TONE[reminder.kind]}>{KIND_LABEL[reminder.kind]}</Pill>
-      {reminder.for_user_id ? <InkMark member={memberById(reminder.for_user_id)} size={22} /> : null}
+      {isMoney && reminder.amount != null ? <Pill tone="ochre" className="tabular">{money(reminder.amount)}</Pill> : null}
+      {reminder.for_user_id ? <InkMark member={memberById(reminder.for_user_id)} size={28} /> : null}
       <Check
         done={reminder.done}
         label={`${MONEY_KINDS.includes(reminder.kind) ? "Mark paid:" : "Mark handled:"} ${reminder.title}`}
-        ink="var(--color-slate)"
+        ink="var(--color-fern)"
         onToggle={() => {
           const patch = completeReminder(reminder, today);
           update("reminders", reminder, patch);
@@ -487,9 +511,7 @@ function AlertPicker({ kind, timed, value, onChange }: { kind: string; timed: bo
   const choices = ALERT_CHOICES.filter((c) => timed || c.value === 0 || c.value >= 1440);
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[13px] text-ink-2">
-        Alerts <span className="text-ink-4">{value ? "" : "· the usual for this kind"}</span>
-      </legend>
+      <legend className="mb-1.5 text-[14px] font-semibold text-ink-2">Remind us</legend>
       <div className="flex flex-wrap gap-1.5">
         {choices.map((c) => {
           const on = current.includes(c.value);
@@ -502,7 +524,7 @@ function AlertPicker({ kind, timed, value, onChange }: { kind: string; timed: bo
                 const next = on ? current.filter((x) => x !== c.value) : [...current, c.value].sort((a, b) => b - a);
                 onChange(next.slice(0, 4));
               }}
-              className={`h-8 rounded-full px-3 text-[12.5px] ${on ? "bg-slate text-paper" : "bg-paper-2 text-ink-2 hover:bg-crease/60"}`}
+              className={`press h-10 rounded-full px-3.5 text-[14px] font-medium ${on ? "bg-fern text-paper" : "bg-paper-2 text-ink-2 hover:bg-crease/60"}`}
             >
               {c.value === 0 ? (timed ? "At the time" : "On the day") : c.label}
             </button>
@@ -562,7 +584,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
     <Sheet
       open
       onClose={onClose}
-      title={reminder ? r.title || "Event" : "Add to Our Time"}
+      title={reminder ? r.title || "Event" : isMoney ? "New bill" : "New event"}
       footer={
         <div className="flex items-center justify-between gap-2">
           {reminder ? (
@@ -581,87 +603,88 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
           ) : (
             <span />
           )}
-          <Button onClick={save} disabled={!r.title?.trim() || !r.remind_on || badEnd || badAmount}>
+          <Button tone="fern" size="lg" onClick={save} disabled={!r.title?.trim() || !r.remind_on || badEnd || badAmount}>
             {reminder ? "Save" : clashes.length ? "Add anyway" : "Add it"}
           </Button>
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div>
           <Label htmlFor="r-title">What</Label>
           <input id="r-title" data-autofocus className="field" value={r.title ?? ""} maxLength={200} onChange={(e) => setR({ ...r, title: e.target.value })} />
         </div>
         <div>
-          <Label htmlFor="r-kind">Kind</Label>
-          <select
-            id="r-kind"
-            className="field"
-            value={r.kind}
-            onChange={(e) => setR({ ...r, kind: e.target.value as Reminder["kind"], recurrence: ["birthday", "anniversary"].includes(e.target.value) && !r.recurrence ? { freq: "yearly", interval: 1 } : r.recurrence })}
-          >
-            {Object.entries(KIND_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+          <Label htmlFor="r-date">{isMoney ? "Due" : "When"}</Label>
+          <DayChoice id="r-date" value={r.remind_on ?? null} onChange={(v) => setR({ ...r, remind_on: v ?? today })} />
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-3 sm:col-span-1">
-            <Label htmlFor="r-date">{isMoney ? "Due" : "Date"}</Label>
-            <input id="r-date" type="date" className="field" value={r.remind_on ?? ""} onChange={(e) => setR({ ...r, remind_on: e.target.value })} />
-          </div>
-          <div>
-            <Label htmlFor="r-time" hint="optional">
-              Starts
-            </Label>
-            <input id="r-time" type="time" className="field" value={start ?? ""} onChange={(e) => setR({ ...r, remind_time: e.target.value || null })} />
-          </div>
-          <div>
-            <Label htmlFor="r-end" hint="optional">
-              Ends
-            </Label>
-            <input id="r-end" type="time" className="field" disabled={!start} value={end ?? ""} onChange={(e) => setR({ ...r, end_time: e.target.value || null })} />
-          </div>
-        </div>
-        {badEnd ? <p className="text-[13px] text-alert">The end time is before the start.</p> : null}
-        {clashes.length ? (
-          <div className="rounded-md border border-ochre/50 bg-ochre/10 px-3 py-2.5 text-[13.5px] text-ink-2" role="status" data-testid="clash-warning">
-            <p className="font-medium text-ink">That overlaps with {clashes.map((c) => c.title).join(" and ")}.</p>
-            <p className="mt-0.5">
-              {clashes.map((c) => `${c.title} ${formatTime(c.start)}${c.end ? `–${formatTime(c.end)}` : ""}`).join(" · ")}. You can still add it.
-            </p>
-          </div>
-        ) : null}
         {isMoney ? (
           <div>
             <Label htmlFor="r-amount" hint="optional">
               Amount
             </Label>
             <input id="r-amount" inputMode="decimal" className="field" placeholder="$0" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
-            {badAmount ? <p className="mt-1 text-[13px] text-alert">That doesn&apos;t look like an amount.</p> : <p className="mt-1 text-[12.5px] text-ink-3">For your own tracking. TwoFold never pays anything.</p>}
+            {badAmount ? <p className="mt-1 text-[13.5px] text-alert">That doesn&apos;t look like an amount.</p> : null}
           </div>
         ) : (
-          <div>
-            <Label htmlFor="r-where" hint="optional">
-              Where
-            </Label>
-            <input id="r-where" className="field" maxLength={200} value={r.location ?? ""} onChange={(e) => setR({ ...r, location: e.target.value })} />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="r-time" hint="optional">
+                Starts
+              </Label>
+              <input id="r-time" type="time" className="field" value={start ?? ""} onChange={(e) => setR({ ...r, remind_time: e.target.value || null })} />
+            </div>
+            <div>
+              <Label htmlFor="r-end" hint="optional">
+                Ends
+              </Label>
+              <input id="r-end" type="time" className="field" disabled={!start} value={end ?? ""} onChange={(e) => setR({ ...r, end_time: e.target.value || null })} />
+            </div>
           </div>
         )}
-        <EventRepeat date={r.remind_on || today} value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
-        <AlertPicker kind={r.kind ?? "general"} timed={Boolean(start)} value={r.alerts ?? null} onChange={(v) => setR({ ...r, alerts: v })} />
+        {badEnd ? <p className="text-[13.5px] text-alert">The end time is before the start.</p> : null}
+        {clashes.length ? (
+          <div className="settle flex items-start gap-2.5 rounded-[14px] bg-ochre-wash px-3.5 py-3 text-[14px] text-ink-2" role="status" data-testid="clash-warning">
+            <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-ochre" />
+            <p>
+              <span className="font-semibold text-ink">Overlaps {clashes.map((c) => c.title).join(" and ")}</span>
+              <span className="block text-ink-3">{clashes.map((c) => `${formatTime(c.start)}${c.end ? `–${formatTime(c.end)}` : ""}`).join(" · ")}</span>
+            </p>
+          </div>
+        ) : null}
         <div>
           <Label>For</Label>
           <OwnerPicker value={r.for_user_id ?? null} onChange={(v) => setR({ ...r, for_user_id: v })} label="For" />
         </div>
-        <div>
-          <Label htmlFor="r-notes" hint="optional">
-            Notes
-          </Label>
-          <input id="r-notes" className="field" value={r.notes ?? ""} maxLength={2000} onChange={(e) => setR({ ...r, notes: e.target.value })} />
-        </div>
+        <More open={Boolean(reminder && (reminder.recurrence || reminder.location || reminder.notes || reminder.alerts))}>
+          <div>
+            <Label htmlFor="r-kind">Kind</Label>
+            <select
+              id="r-kind"
+              className="field"
+              value={r.kind}
+              onChange={(e) => setR({ ...r, kind: e.target.value as Reminder["kind"], recurrence: ["birthday", "anniversary"].includes(e.target.value) && !r.recurrence ? { freq: "yearly", interval: 1 } : r.recurrence })}
+            >
+              {Object.entries(KIND_LABEL).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+          {isMoney ? null : (
+            <div>
+              <Label htmlFor="r-where">Where</Label>
+              <input id="r-where" className="field" maxLength={200} value={r.location ?? ""} onChange={(e) => setR({ ...r, location: e.target.value })} />
+            </div>
+          )}
+          <EventRepeat date={r.remind_on || today} value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
+          <AlertPicker kind={r.kind ?? "general"} timed={Boolean(start)} value={r.alerts ?? null} onChange={(v) => setR({ ...r, alerts: v })} />
+          <div>
+            <Label htmlFor="r-notes">Notes</Label>
+            <input id="r-notes" className="field" value={r.notes ?? ""} maxLength={2000} onChange={(e) => setR({ ...r, notes: e.target.value })} />
+          </div>
+        </More>
         {reminder && happening ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-crease pt-4">
             <span className="text-[13px] text-ink-3">Not now?</span>

@@ -1,53 +1,57 @@
 @import "tailwindcss";
 
 /*
-  TwoFold design tokens. Concept: "the folded note" — the note couples leave each other on the kitchen counter,
-  folded once. Warm linen paper, charcoal ink, a deep fern crease that joins two halves. Each partner writes in
-  their own ink (fern, walnut). Sections divide along creases rather than floating in shadowed cards.
-  Type: Newsreader (an editorial serif that reads like a letter) for headings and the briefing; Onest for the UI.
+  TwoFold design tokens. Concept: "the note on the counter, made calm" — a warm ivory home screen you can read in three
+  seconds. Ivory paper, charcoal ink, one sage-forest accent; each partner keeps their own ink (sage, clay). The fold
+  survives as a quiet signature: the folded-corner "Today" card and the folded-square mark on the Ask button.
+  Type: Figtree (round, very legible at phone sizes) for everything you read and tap; Newsreader, sparingly, for the
+  greeting and screen titles.
 */
 
 @theme {
   --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
-  --font-sans: var(--font-onest), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, sans-serif;
 
-  --color-linen: #f3eee5;
-  --color-paper: #fbf8f3;
-  --color-paper-2: #f6f1e8;
-  --color-crease: #e2d9c9;
-  --color-crease-2: #d3c7b3;
-  --color-ink: #23241f;
-  --color-ink-2: #4b4c45;
-  --color-ink-3: #7d7c73;
-  --color-ink-4: #a6a397;
+  --color-linen: #f7f3ec;
+  --color-paper: #fffdf9;
+  --color-paper-2: #f2ede4;
+  --color-crease: #ebe4d8;
+  --color-crease-2: #dcd2c2;
+  --color-ink: #262724;
+  --color-ink-2: #4f504a;
+  --color-ink-3: #807e75;
+  --color-ink-4: #aaa69b;
 
-  --color-fern: #2f5240;
-  --color-fern-2: #5e7d67;
-  --color-fern-wash: #e3e9de;
-  --color-walnut: #7a5136;
-  --color-walnut-wash: #f0e4d6;
-  --color-slate: #45596a;
-  --color-slate-wash: #e1e6e9;
-  --color-rose: #8a4e57;
-  --color-rose-wash: #f2e3e1;
-  --color-ochre: #9c7024;
-  --color-ochre-wash: #f4ead4;
-  --color-alert: #9a3b2e;
-  --color-alert-wash: #f5e1dc;
+  --color-fern: #3d5f4c;
+  --color-fern-2: #7d9a87;
+  --color-fern-wash: #e5ece3;
+  --color-walnut: #8a6750;
+  --color-walnut-wash: #f2e8dd;
+  --color-slate: #586873;
+  --color-slate-wash: #e7eaea;
+  --color-rose: #9a5b60;
+  --color-rose-wash: #f4e6e3;
+  --color-ochre: #a3772b;
+  --color-ochre-wash: #f6ecd8;
+  --color-alert: #a2493a;
+  --color-alert-wash: #f7e3de;
+  --color-sand: #e9dfcf;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 26px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
 
-  --shadow-lift: 0 1px 0 rgba(90, 70, 40, 0.05), 0 12px 32px -18px rgba(60, 45, 25, 0.28);
-  --shadow-sheet: 0 -20px 60px -20px rgba(35, 36, 31, 0.35);
+  --shadow-card: 0 1px 2px rgba(70, 55, 30, 0.04), 0 6px 20px -12px rgba(70, 55, 30, 0.16);
+  --shadow-lift: 0 2px 4px rgba(70, 55, 30, 0.05), 0 16px 36px -18px rgba(60, 45, 25, 0.3);
+  --shadow-sheet: 0 -20px 60px -20px rgba(35, 36, 31, 0.3);
 
   --ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 :root {
-  --nav-h: 72px;
+  --nav-h: 76px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   color-scheme: light;
 }
@@ -61,11 +65,10 @@ body {
   background: var(--color-linen);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  font-feature-settings: "ss01", "cv11";
 }
 
 /* Form fields in a row give way to the buttons beside them instead of pushing the page wider. */
@@ -85,51 +88,65 @@ textarea {
   border-radius: 6px;
 }
 
-/* Paper grain: two very faint fibers, no image request. */
+/* Kept for older markup: no texture now, the ivory carries it. */
 .grain {
-  background-image:
-    radial-gradient(circle at 20% 30%, rgba(120, 95, 60, 0.035) 0 1px, transparent 1px),
-    radial-gradient(circle at 70% 60%, rgba(120, 95, 60, 0.03) 0 1px, transparent 1px);
-  background-size: 7px 7px, 11px 11px;
 }
 
-/* A crease: a hairline with the soft valley shadow a fold leaves on paper. */
+/* A soft divider. */
 .crease {
-  height: 12px;
-  border-top: 1px solid var(--color-crease);
-  background: linear-gradient(to bottom, rgba(90, 70, 40, 0.07), transparent 10px);
+  height: 1px;
+  background: var(--color-crease);
 }
 .crease-v {
-  width: 12px;
-  border-left: 1px solid var(--color-crease);
-  background: linear-gradient(to right, rgba(90, 70, 40, 0.06), transparent 10px);
+  width: 1px;
+  background: var(--color-crease);
 }
 
-/* A half-sheet: one side of the folded note. */
-.sheet {
+/* The one card. Paper on ivory, a hairline and the faintest lift. */
+.sheet,
+.card {
   background: var(--color-paper);
   border: 1px solid var(--color-crease);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
-/* Ruled writing line for the Brain. */
-.ruled {
-  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--color-crease-2) calc(100% - 1px));
-  background-size: 100% 2.1rem;
-  line-height: 2.1rem;
+/* The folded corner: the Today card's signature. */
+.folded {
+  position: relative;
+}
+.folded::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 30px;
+  height: 30px;
+  border-top-right-radius: var(--radius-lg);
+  background: linear-gradient(225deg, var(--color-linen) 0 50%, var(--color-sand) 50% 100%);
+  box-shadow: -2px 2px 4px -2px rgba(70, 55, 30, 0.18);
+  border-bottom-left-radius: 6px;
 }
 
 .display {
   font-family: var(--font-serif);
   font-optical-sizing: auto;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   line-height: 1.08;
 }
 
 .eyebrow {
-  font-size: 12px;
-  letter-spacing: 0.02em;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--color-ink-3);
+}
+
+/* Buttons and rows give a little when pressed. */
+.press {
+  transition: transform 0.16s var(--ease-fold), background-color 0.15s, box-shadow 0.15s;
+}
+.press:active {
+  transform: scale(0.97);
 }
 
 .tabular {
@@ -216,6 +233,71 @@ textarea {
   animation: pulse-dot 1.4s ease-in-out infinite;
 }
 
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pop {
+  animation: pop 0.34s var(--ease-spring) both;
+}
+
+@keyframes done-out {
+  0% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+.done-out {
+  animation: done-out 0.9s ease-out both;
+}
+
+/* Lists arrive one after another. */
+.stagger > * {
+  animation: settle 0.36s var(--ease-fold) both;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+.stagger > *:nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: 200px 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--color-paper-2) 0, var(--color-crease) 50%, var(--color-paper-2) 100%);
+  background-size: 400px 100%;
+  animation: shimmer 1.2s linear infinite;
+  border-radius: var(--radius-sm);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -232,7 +314,7 @@ textarea {
   background: var(--color-paper);
   border: 1px solid var(--color-crease-2);
   border-radius: var(--radius-md);
-  padding: 0.7rem 0.85rem;
+  padding: 0.8rem 0.95rem;
   font-size: 16px; /* 16px stops iOS zooming into inputs */
   color: var(--color-ink);
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -243,7 +325,7 @@ textarea {
 .field:focus {
   outline: none;
   border-color: var(--color-fern-2);
-  box-shadow: 0 0 0 3px var(--color-fern-wash);
+  box-shadow: 0 0 0 4px var(--color-fern-wash);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -251,4 +333,11 @@ textarea {
 }
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+/* Ruled writing lines (landing page and onboarding). */
+.ruled {
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--color-crease-2) calc(100% - 1px));
+  background-size: 100% 2.1rem;
+  line-height: 2.1rem;
 }

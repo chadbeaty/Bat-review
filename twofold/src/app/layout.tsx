@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Newsreader, Onest } from "next/font/google";
+import { Figtree, Newsreader } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
 import { ServiceWorker } from "@/components/ServiceWorker";
 
 const newsreader = Newsreader({ subsets: ["latin"], variable: "--font-newsreader", display: "swap", style: ["normal", "italic"], axes: ["opsz"] });
-const onest = Onest({ subsets: ["latin"], variable: "--font-onest", display: "swap" });
+const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap" });
 
 const site = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f3eee5",
+  themeColor: "#f7f3ec",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${newsreader.variable} ${onest.variable}`}>
+    <html lang="en" className={`${newsreader.variable} ${figtree.variable}`}>
       <body className="min-h-dvh">
         <ToastProvider>
           <ServiceWorker />
