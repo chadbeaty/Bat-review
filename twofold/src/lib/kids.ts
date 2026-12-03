@@ -3,7 +3,8 @@ import type { Person, Reminder, Task } from "./data/types";
 
 /*
   What belongs on the Kids tab. Items remember their child by name (`related_person`), the way the Brain writes it.
-  An item counts when it names a child there or in its title, or is filed as a kids to-do or a school event.
+  An item counts when it names a child there or in its title, or is filed as a kids to-do, a school event or a kids'
+  activity (the Brain files only kids' classes, lessons and practices as "activity").
 */
 
 export function kidsOf(people: Person[]): Person[] {
@@ -27,7 +28,7 @@ export function isKidsTask(t: Task, kids: Person[]): boolean {
 }
 
 export function isKidsReminder(r: Pick<Reminder, "title" | "kind" | "related_person">, kids: Person[]): boolean {
-  return r.kind === "school" || kidFor(r, kids) != null;
+  return r.kind === "school" || r.kind === "activity" || kidFor(r, kids) != null;
 }
 
 /** Calendar occurrences that belong to the kids (events and reminders; to-dos are listed on their own). */
