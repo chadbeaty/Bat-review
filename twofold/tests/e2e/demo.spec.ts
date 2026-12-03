@@ -277,7 +277,7 @@ test("the bell opens notifications over the whole screen, and closes again", asy
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   // The page scrolls and responds again.
-  await page.getByRole("link", { name: "Calendar" }).first().click();
+  await page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name: "Calendar", exact: true }).click();
   await page.waitForURL("**/our-time");
 });
 
