@@ -36,10 +36,15 @@ function OwnerPicker({ value, onChange, label = "Who's on it" }: { value: string
 }
 
 /** Today / Tomorrow / pick a date: the common answers are one tap. */
+const SHORT_DAY: Record<string, string> = { MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat", SU: "Sun" };
+
 export function DayChoice({ id, value, onChange, allowNone = false }: { id: string; value: string | null; onChange: (v: string | null) => void; allowNone?: boolean }) {
   const { today } = useHousehold();
   const tomorrow = addDays(today, 1);
-  const quick = value === today ? "today" : value === tomorrow ? "tomorrow" : value ? "pick" : "none";
+  // The coming week, one tap per day: tap "Tue" for the next Tuesday.
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1));
+  const inWeek = Boolean(value && week.includes(value));
+  const quick = value === today ? "today" : value === tomorrow ? "tomorrow" : inWeek ? "week" : value ? "pick" : "none";
   const [picking, setPicking] = useState(quick === "pick");
   const chip = (on: boolean) => `press h-11 rounded-full border px-4 text-[15px] font-medium ${on ? "border-fern bg-fern text-paper" : "border-crease-2 bg-paper text-ink-2"}`;
   return (
@@ -50,15 +55,33 @@ export function DayChoice({ id, value, onChange, allowNone = false }: { id: stri
             Anytime
           </button>
         ) : null}
-        <button type="button" aria-pressed={quick === "today"} className={chip(quick === "today")} onClick={() => { setPicking(false); onChange(today); }}>
+        <button type="button" aria-pressed={quick === "today" && !picking} className={chip(quick === "today" && !picking)} onClick={() => { setPicking(false); onChange(today); }}>
           Today
         </button>
-        <button type="button" aria-pressed={quick === "tomorrow"} className={chip(quick === "tomorrow")} onClick={() => { setPicking(false); onChange(tomorrow); }}>
+        <button type="button" aria-pressed={quick === "tomorrow" && !picking} className={chip(quick === "tomorrow" && !picking)} onClick={() => { setPicking(false); onChange(tomorrow); }}>
           Tomorrow
         </button>
         <button type="button" aria-pressed={picking || quick === "pick"} className={chip(picking || quick === "pick")} onClick={() => setPicking(true)}>
           {quick === "pick" && value ? formatDay(value, today) : "Pick a date"}
         </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1" role="group" aria-label="Day of the week">
+        {week.map((d) => {
+          const on = value === d && !picking;
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={on}
+              aria-label={formatLongDate(d)}
+              onClick={() => { setPicking(false); onChange(d); }}
+              className={`press flex h-[52px] flex-col items-center justify-center rounded-[14px] border leading-tight ${on ? "border-fern bg-fern text-paper" : "border-crease-2 bg-paper text-ink-2"}`}
+            >
+              <span className="text-[13.5px] font-semibold">{SHORT_DAY[weekdayOf(d)]}</span>
+              <span className={`text-[12px] tabular ${on ? "text-paper/80" : "text-ink-4"}`}>{Number(d.slice(8, 10))}</span>
+            </button>
+          );
+        })}
       </div>
       {picking || quick === "pick" ? <input id={id} type="date" className="field" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} aria-label="Date" /> : <input id={id} type="hidden" value={value ?? ""} readOnly />}
     </div>

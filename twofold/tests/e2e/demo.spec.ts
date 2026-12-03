@@ -167,3 +167,25 @@ test("events and to-dos can repeat, one tap, without digging into More options",
   const todo = page.getByRole("dialog").filter({ hasText: /to-do/i });
   await expect(todo.getByRole("button", { name: "Every week" })).toBeVisible();
 });
+
+test("an event's day can be picked by weekday (Mon–Sun) in one tap", async ({ page }) => {
+  await enterAs(page, "Maya");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: /Something on the calendar/ }).click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "New event" });
+  await sheet.getByLabel("What").fill("Soccer practice");
+  const days = sheet.getByRole("group", { name: "Day of the week" }).getByRole("button");
+  await expect(days).toHaveCount(7);
+  const fourOut = days.nth(3);
+  const label = (await fourOut.getAttribute("aria-label"))!;
+  await fourOut.click();
+  await expect(fourOut).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "false");
+  await expect(sheet.getByLabel("Date", { exact: true })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(page.getByText(/On the calendar for/)).toBeVisible();
+
+  await page.goto("/our-time");
+  await page.getByTestId("reminder-row").filter({ hasText: "Soccer practice" }).first().getByText("Soccer practice").click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
+});
