@@ -25,6 +25,14 @@ const Schema = z.object({
 
   RESEND_API_KEY: optional,
   EMAIL_FROM: optional,
+
+  // Notifications with the app closed (Milestone 2). All optional.
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: optional,
+  VAPID_PRIVATE_KEY: optional,
+  VAPID_SUBJECT: optional,
+  CRON_SECRET: optional,
+  /** Server-only. Used by the notification job alone, to read due reminders across households. */
+  SUPABASE_SERVICE_ROLE_KEY: optional,
 });
 
 export const env = Schema.parse(process.env);
@@ -33,4 +41,6 @@ export const features = {
   cloud: Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   ai: env.AI_PROVIDER === "openai" && Boolean(env.OPENAI_API_KEY),
   email: Boolean(env.RESEND_API_KEY && env.EMAIL_FROM),
+  push: Boolean(env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
+  jobs: Boolean(env.CRON_SECRET && env.SUPABASE_SERVICE_ROLE_KEY && env.NEXT_PUBLIC_SUPABASE_URL),
 };

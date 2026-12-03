@@ -173,3 +173,23 @@ describe("on-device Brain: everyday captures", () => {
     expect(parseLocally("Add milk and eggs. Mom's birthday is June 3.", ctx).summary).toBe("2 things for the list and a birthday.");
   });
 });
+
+describe("on-device Brain: smarter schedules", () => {
+  it("'the first Monday of every month' is a monthly repeat by weekday", () => {
+    const [e] = parse("Book club the first Monday of every month at 7pm");
+    expect(e).toMatchObject({ type: "calendar_event", title: "Book club", due_date: "2026-12-07", due_time: "19:00", recurrence: { freq: "monthly", interval: 1, weekdays: ["MO"], setpos: 1 } });
+    expect(parse("Pay the sitter the last Friday of the month")[0].recurrence).toMatchObject({ freq: "monthly", weekdays: ["FR"], setpos: -1 });
+  });
+
+  it("'until' ends a series", () => {
+    const [e] = parse("Iris has swim lessons every Monday at 4 until February 22");
+    expect(e.recurrence).toMatchObject({ freq: "weekly", weekdays: ["MO"], until: "2027-02-22" });
+    expect(e.due_date).toBe("2026-12-07");
+    expect(parse("Soccer every Saturday at 9 through March")[0].recurrence?.until).toBe("2027-03-31");
+  });
+
+  it("picks up an end time", () => {
+    expect(parse("Dentist Thursday from 3 to 4")[0]).toMatchObject({ due_date: "2026-12-03", due_time: "15:00", end_time: "16:00" });
+    expect(parse("Parent-teacher conference Friday 5:00-5:30pm")[0]).toMatchObject({ due_time: "17:00", end_time: "17:30" });
+  });
+});

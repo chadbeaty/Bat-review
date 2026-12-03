@@ -20,7 +20,7 @@ export function Button({ tone = "ink", size = "md", icon, busy, className = "", 
     <button
       {...rest}
       disabled={disabled || busy}
-      className={`inline-flex items-center justify-center font-medium transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none select-none ${tones[tone]} ${sizes[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none select-none ${tones[tone]} ${sizes[size]} ${className}`}
     >
       {busy ? <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden /> : icon ? <Icon name={icon} size={size === "sm" ? 16 : 18} /> : null}
       {children}

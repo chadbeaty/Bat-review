@@ -80,3 +80,69 @@ test("sign up, set up, invite, join, and sync live", async ({ browser }) => {
   await b.close();
   await c.close();
 });
+
+test("cloud extras: the briefing, a calendar link, and a project photo in storage", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto("/signin?mode=signup");
+  await signUp(page, "Ada", `ada.${stamp}@example.test`);
+  await page.waitForURL("**/onboarding");
+  await page.getByLabel("Household name").fill("Ada's place");
+  await page.getByRole("button", { name: "Create household" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "No kids, skip" }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  // Home asks the server for the written briefing; that request names the household.
+  const briefReq = page.waitForRequest((r) => r.url().endsWith("/api/brief") && r.method() === "POST");
+  await page.getByRole("button", { name: "Open our household" }).click();
+  await page.waitForURL("**/home");
+  const householdId = (await briefReq).postDataJSON().householdId as string;
+  expect(householdId).toMatch(/^[0-9a-f-]{36}$/);
+
+  // Something on the calendar for the feed.
+  await page.goto("/our-time");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("What").fill("Book club");
+  await sheet.getByLabel(/Starts/).fill("19:00");
+  await sheet.getByRole("button", { name: /Add it|Add anyway/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId("reminder-row").filter({ hasText: "Book club" })).toBeVisible();
+
+  // The briefing endpoint answers for a member (written on-device here, since there's no AI key) and refuses others.
+  const brief = await page.request.post("/api/brief", { data: { householdId, kind: "daily" } });
+  expect(brief.status()).toBe(200);
+  expect((await brief.json()).body).toMatch(/book club/i);
+  const outsider = await browser.newContext();
+  const refused = await outsider.request.post(new URL("/api/brief", page.url()).toString(), { data: { householdId, kind: "daily" } });
+  expect(refused.status()).toBeGreaterThanOrEqual(400);
+
+  // A calendar link Apple/Google Calendar can subscribe to.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Make a calendar link" }).click();
+  const link = await page.getByTestId("calendar-link").inputValue();
+  expect(link).toMatch(/\/api\/calendar\/[0-9a-f]{48}\.ics$/);
+  const ics = await outsider.request.get(new URL(new URL(link).pathname, page.url()).toString());
+  expect(ics.headers()["content-type"]).toContain("text/calendar");
+  const body = await ics.text();
+  expect(body).toContain("BEGIN:VCALENDAR");
+  expect(body).toContain("SUMMARY:Book club");
+  await page.getByRole("button", { name: "Turn the link off" }).click();
+  await expect(page.getByRole("button", { name: "Make a calendar link" })).toBeVisible();
+  const off = await (await outsider.request.get(new URL(new URL(link).pathname, page.url()).toString())).text();
+  expect(off).not.toContain("Book club");
+
+  // A project photo goes to private storage and comes back through a short-lived link.
+  await page.goto("/our-home?tab=projects");
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("dialog").getByLabel("Project", { exact: true }).fill("Paint the fence");
+  await page.getByRole("dialog").getByRole("button", { name: "Add project" }).click();
+  await page.getByTestId("project-card").filter({ hasText: "Paint the fence" }).click();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.getByTestId("attach-project").setInputFiles({ name: "fence.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("button", { name: /^Open fence/ })).toBeVisible({ timeout: 20_000 });
+
+  await outsider.close();
+  await ctx.close();
+});

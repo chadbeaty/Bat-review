@@ -5,11 +5,11 @@ import type { CaptureItem, ItemType } from "./schema";
   model, so a clever prompt can't talk TwoFold into skipping a confirmation.
 */
 
-export type Destination = "tasks" | "shopping_items" | "reminders" | "notes";
+export type Destination = "tasks" | "shopping_items" | "reminders" | "notes" | "maintenance" | "projects" | "info_items";
 export type NoteKind =
   | "note" | "reference" | "appointment" | "event" | "project" | "maintenance" | "bill"
   | "birthday" | "anniversary" | "date_idea" | "goal" | "family_activity" | "bucket";
-export type ReminderKind = "general" | "birthday" | "anniversary" | "appointment" | "bill" | "deadline" | "event";
+export type ReminderKind = "general" | "birthday" | "anniversary" | "appointment" | "bill" | "deadline" | "event" | "renewal" | "school" | "activity";
 
 export function destinationFor(item: CaptureItem): Destination {
   const dated = Boolean(item.due_date);
@@ -17,8 +17,9 @@ export function destinationFor(item: CaptureItem): Destination {
     case "shopping_item":
       return "shopping_items";
     case "task":
-    case "maintenance":
       return "tasks";
+    case "maintenance":
+      return "maintenance";
     case "reminder":
       return "reminders";
     case "appointment":
@@ -30,11 +31,13 @@ export function destinationFor(item: CaptureItem): Destination {
     case "anniversary":
       return dated && item.recurrence ? "reminders" : "notes";
     case "household_project":
+      return "projects";
+    case "reference":
+      return "info_items";
     case "date_idea":
     case "shared_goal":
     case "family_activity":
     case "note":
-    case "reference":
       return "notes";
   }
 }
@@ -98,6 +101,9 @@ export const DESTINATION_LABEL: Record<Destination, string> = {
   shopping_items: "Our Home · Shopping",
   reminders: "Our Time",
   notes: "Kept in the Brain",
+  maintenance: "Our Home · Upkeep",
+  projects: "Our Home · Projects",
+  info_items: "Our Home · Info",
 };
 
 /** Notes that belong in the relationship space rather than the household one. */

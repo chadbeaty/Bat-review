@@ -38,18 +38,21 @@ export function buildDemo(): DemoDb {
 
   const entry1 = crypto.randomUUID();
   const entry2 = crypto.randomUUID();
+  const officeId = crypto.randomUUID();
+  const furnaceInfoId = crypto.randomUUID();
   const task = (title: string, who: string, days: number, extra: Partial<Tables["tasks"]> = {}) =>
     withDefaults("tasks", { household_id: h, title, ...by(who, days), ...extra }, who);
 
   const tasks = [
     task("Call the pediatrician about Sol's checkup", M, 2, { category: "kids", assignee_id: M, due_date: today, priority: "high", related_person: "Sol" }),
     task("Pick up the dry cleaning", T, 1, { category: "errands", assignee_id: T, due_date: today, due_time: "17:30" }),
-    task("Change the furnace filter", M, 6, { category: "household", due_date: addDays(today, -1), recurrence: { freq: "monthly", interval: 3 }, source_entry_id: entry2 }),
     task("Renew the car registration", T, 4, { category: "administrative", due_date: addDays(today, 9), priority: "high" }),
     task("Sign Iris's field trip form", M, 1, { category: "kids", due_date: addDays(today, 2), related_person: "Iris" }),
     task("Book a sitter for Saturday", M, 0, { category: "kids", due_date: addDays(today, 1) }),
     task("Take out recycling", T, 20, { category: "household", assignee_id: T, due_date: nextDow("TH"), recurrence: { freq: "weekly", interval: 1, weekdays: ["TH"] } }),
     task("Clean out the fridge", T, 3, { category: "cleaning" }),
+    task("Buy shelving for the office", T, 4, { category: "household", project_id: officeId, estimated_cost: 180 }),
+    task("Pick a paint color", M, 4, { category: "household", project_id: officeId, assignee_id: M, due_date: addDays(today, 5) }),
     task("Return the library books", M, 5, { category: "errands", status: "done", completed_at: ago(0, 3), completed_by: T, assignee_id: T }),
   ];
 
@@ -72,8 +75,13 @@ export function buildDemo(): DemoDb {
     reminder("Sol's pediatrician checkup", M, addDays(today, 6), { kind: "appointment", remind_time: "09:30", related_person: "Sol" }),
     reminder("Iris's birthday", T, addDays(today, 12), { kind: "birthday", recurrence: { freq: "yearly", interval: 1 }, related_person: "Iris" }),
     reminder("Our anniversary", M, addDays(today, 31), { kind: "anniversary", recurrence: { freq: "yearly", interval: 1 } }),
-    reminder("Water bill due", T, addDays(today, 4), { kind: "bill", notes: "Usually around $80" }),
+    reminder("Water bill", T, addDays(today, 4), { kind: "bill", amount: 84, recurrence: { freq: "monthly", interval: 1 } }),
+    reminder("Internet bill", M, addDays(today, 11), { kind: "bill", amount: 65, recurrence: { freq: "monthly", interval: 1 } }),
+    reminder("Car insurance renewal", T, addDays(today, 24), { kind: "renewal", amount: 612, notes: "Compare quotes before it renews." }),
     reminder("Trash night", T, today, { kind: "general", remind_time: "20:00", recurrence: { freq: "weekly", interval: 1, weekdays: [weekdayOf(today)] } }),
+    reminder("Parent-teacher conference", M, nextDow("TH"), { kind: "school", remind_time: "17:00", end_time: "17:30", location: "Room 104", related_person: "Iris" }),
+    reminder("Theo's team dinner", T, nextDow("TH"), { kind: "event", remind_time: "17:15", end_time: "19:00", for_user_id: T }),
+    reminder("Book club", M, addDays(today, 1), { kind: "event", remind_time: "19:00", end_time: "21:00", for_user_id: M, recurrence: { freq: "monthly", interval: 1, weekdays: [weekdayOf(addDays(today, 1))], setpos: Math.min(4, Math.ceil(Number(addDays(today, 1).slice(8)) / 7)) } }),
   ];
 
   const note = (kind: Tables["notes"]["kind"], title: string, who: string, extra: Partial<Tables["notes"]> = {}) =>
@@ -83,8 +91,6 @@ export function buildDemo(): DemoDb {
     note("date_idea", "Movie night at home after bedtime", M),
     note("goal", "A long weekend away, just us, before summer", M),
     note("family_activity", "Take the kids to the botanic garden lights", T, { on_date: nextDow("SA") }),
-    note("project", "Turn the guest room into an office", M, { body: "Need a desk, shelves and better light." }),
-    note("reference", "Furnace filter size is 16x25x1", M),
     note("note", "Anniversary idea: the cabin we stayed at in 2019", M, { is_private: true }),
   ];
 
@@ -105,6 +111,32 @@ export function buildDemo(): DemoDb {
       proposal: { type: "shopping_item", title: "Laundry detergent", aisle: "household", list: "household", priority: "normal", needs: [], confidence: 0.9 } }, M),
     withDefaults("ai_actions", { household_id: h, entry_id: entry2, item_type: "maintenance", destination: "tasks", status: "applied", target_id: tasks[2].id, decided_by: M, decided_at: ago(6),
       proposal: { type: "maintenance", title: "Change the furnace filter", priority: "normal", needs: [], confidence: 0.85, recurrence: { freq: "monthly", interval: 3 } } }, M),
+  ];
+
+  const upkeep = (title: string, area: Tables["maintenance"]["area"], every_n: number, every_unit: Tables["maintenance"]["every_unit"], last_done: string | null, next_due: string | null, extra: Partial<Tables["maintenance"]> = {}) =>
+    withDefaults("maintenance", { household_id: h, title, area, every_n, every_unit, last_done, next_due, ...by(M, 60), ...extra }, M);
+  const maintenance = [
+    upkeep("Change the furnace filter", "hvac", 3, "months", addDays(today, -92), addDays(today, -1), { source_entry_id: entry2, info_id: furnaceInfoId, notes: "16x25x1, pleated." }),
+    upkeep("Test smoke and CO alarms", "safety", 1, "months", addDays(today, -26), addDays(today, 4), { assignee_id: T }),
+    upkeep("Clean the gutters", "exterior", 6, "months", addDays(today, -170), addDays(today, 13)),
+    upkeep("Flush the water heater", "water", 1, "years", addDays(today, -300), addDays(today, 65), { assignee_id: T }),
+  ];
+  const maintenanceLog = [
+    withDefaults("maintenance_log", { household_id: h, maintenance_id: maintenance[0].id, done_on: addDays(today, -92), done_by: T, ...by(T, 92) }, T),
+    withDefaults("maintenance_log", { household_id: h, maintenance_id: maintenance[1].id, done_on: addDays(today, -26), done_by: T, note: "Hallway one chirps, battery soon.", ...by(T, 26) }, T),
+  ];
+  actions[2] = { ...actions[2], destination: "maintenance", target_id: maintenance[0].id };
+
+  const projects = [
+    withDefaults("projects", { id: officeId, household_id: h, title: "Turn the guest room into an office", status: "active", budget: 900, spent: 240, target_date: addDays(today, 45), notes: "Need a desk, shelves and better light.", ...by(M, 20) }, M),
+    withDefaults("projects", { household_id: h, title: "Organize the garage", status: "idea", notes: "Pegboard for tools, bins for the kids' outdoor stuff.", ...by(T, 8) }, T),
+  ];
+
+  const info = [
+    withDefaults("info_items", { id: furnaceInfoId, household_id: h, kind: "appliance", title: "Furnace", details: { Brand: "Trane", Model: "TUH1B080A9421", "Filter size": "16x25x1", Installed: "2019" }, ...by(M, 60) }, M),
+    withDefaults("info_items", { household_id: h, kind: "contractor", title: "Plumber: Reyes Plumbing", details: { Phone: "(312) 555-0148", "Last visit": "Kitchen sink, spring" }, notes: "Ask for Luis.", ...by(T, 40) }, T),
+    withDefaults("info_items", { household_id: h, kind: "warranty", title: "Dishwasher warranty", details: { Store: "Appliance outlet", "Receipt #": "48213" }, expires_on: addDays(today, 70), ...by(M, 30) }, M),
+    withDefaults("info_items", { household_id: h, kind: "instructions", title: "Guest wifi", details: { Network: "OkaforReyes-Guest", Password: "lemon-tree-42" }, ...by(T, 50) }, T),
   ];
 
   let n = 0;
@@ -145,5 +177,11 @@ export function buildDemo(): DemoDb {
     notifications: [
       { id: crypto.randomUUID(), household_id: h, user_id: T, kind: "assigned", title: "Maya handed you: Take out recycling", body: null, link: "/our-home", read_at: null, created_at: ago(0, 30) },
     ],
+    projects,
+    info_items: info,
+    maintenance,
+    maintenance_log: maintenanceLog,
+    files: [],
+    briefings: [],
   };
 }

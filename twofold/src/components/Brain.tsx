@@ -5,7 +5,7 @@ import { DESTINATION_LABEL, TYPE_LABEL, destinationFor, riskFor } from "@/lib/ai
 import type { CaptureItem, CaptureResult } from "@/lib/ai/schema";
 import { describeRecurrence, formatDay, formatTime, nowIn } from "@/lib/dates";
 import { buildFromProposal } from "@/lib/data/ops";
-import type { AiAction, BrainEntry } from "@/lib/data/types";
+import { FIELD, type AiAction, type BrainEntry } from "@/lib/data/types";
 import { Icon } from "./Icon";
 import { useHousehold } from "./household";
 import { Button, Pill, Sheet, useToast } from "./ui";
@@ -144,8 +144,9 @@ export function useBrain() {
     const actions = h.snap.actions.filter((a) => a.entry_id === entryId && a.status === "applied");
     const now = new Date().toISOString();
     for (const a of actions) {
-      const list = (h.snap as unknown as Record<string, { id: string }[]>)[{ tasks: "tasks", shopping_items: "items", reminders: "reminders", notes: "notes" }[a.destination]];
-      const target = list?.find((r) => r.id === a.target_id);
+      const key = FIELD[a.destination];
+      const list = key ? (h.snap as unknown as Record<string, { id: string }[]>)[key] : undefined;
+      const target = list?.find((r: { id: string }) => r.id === a.target_id);
       if (target) update(a.destination, target as never, { deleted_at: now } as never);
       update("ai_actions", a, { status: "undone", decided_by: me.user_id, decided_at: now });
     }
@@ -310,13 +311,14 @@ function ReviewBody({ brain, review }: { brain: ReturnType<typeof useBrain>; rev
                         <input type="date" value={d.item.due_date ?? ""} min={today} onChange={(e) => set(i, { due_date: e.target.value || null })} aria-label="Date" className="bg-transparent text-[13px] focus:outline-none" />
                       </label>
                     ) : null}
-                    {d.item.due_time ? <span className="text-ink-3">{formatTime(d.item.due_time)}</span> : null}
+                    {d.item.due_time ? <span className="text-ink-3">{formatTime(d.item.due_time)}{d.item.end_time ? `–${formatTime(d.item.end_time)}` : ""}</span> : null}
+                    {d.item.location ? <span className="text-ink-3">{d.item.location}</span> : null}
                     {d.item.recurrence ? (
                       <span className="inline-flex items-center gap-1 text-ink-3">
                         <Icon name="repeat" size={14} /> {describeRecurrence(d.item.recurrence)}
                       </span>
                     ) : null}
-                    {dest !== "notes" ? (
+                    {dest !== "notes" && dest !== "projects" && dest !== "info_items" ? (
                       <select
                         value={d.item.owner === "me" || d.item.owner === "partner" ? d.item.owner : ""}
                         onChange={(e) => set(i, { owner: e.target.value || null })}

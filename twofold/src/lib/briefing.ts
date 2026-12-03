@@ -1,5 +1,5 @@
 import { diffDays, formatDay, formatTime, greetingFor, upcomingOccurrence } from "./dates";
-import type { Member, Note, Reminder, Snapshot, Task } from "./data/types";
+import type { Maintenance, Member, Note, Reminder, Snapshot, Task } from "./data/types";
 
 /*
   The daily view, computed on the device from the household's own data: no AI call, no cost, nothing leaves the
@@ -8,7 +8,7 @@ import type { Member, Note, Reminder, Snapshot, Task } from "./data/types";
 
 export type BriefItem = {
   key: string;
-  kind: "task" | "reminder" | "note";
+  kind: "task" | "reminder" | "note" | "upkeep";
   title: string;
   when: string | null;
   date: string | null;
@@ -19,6 +19,7 @@ export type BriefItem = {
   task?: Task;
   reminder?: Reminder;
   note?: Note;
+  upkeep?: Maintenance;
 };
 
 export type Suggestion = { id: string; text: string; href?: string; capture?: string };
@@ -41,6 +42,9 @@ const REMINDER_LABEL: Record<Reminder["kind"], string> = {
   bill: "Bill",
   deadline: "Deadline",
   event: "Event",
+  renewal: "Renewal",
+  school: "School",
+  activity: "Activity",
 };
 
 function member(snap: Snapshot, id: string | null): Member | null {
@@ -77,6 +81,10 @@ function reminderItem(snap: Snapshot, r: Reminder, today: string): BriefItem {
   };
 }
 
+function upkeepItem(snap: Snapshot, m: Maintenance, today: string): BriefItem {
+  return { key: `m:${m.id}`, kind: "upkeep", title: m.title, date: m.next_due, time: null, when: formatDay(m.next_due!, today), who: member(snap, m.assignee_id), overdue: m.next_due! < today, label: "Upkeep", upkeep: m };
+}
+
 function byWhen(a: BriefItem, b: BriefItem) {
   return (a.date ?? "9999").localeCompare(b.date ?? "9999") || (a.time ?? "99").localeCompare(b.time ?? "99");
 }
@@ -107,6 +115,7 @@ export function buildBrief(snap: Snapshot, today: string, hour: number, me: stri
   const todayItems = [
     ...openReminders.map((r) => reminderItem(snap, r, today)).filter((i) => i.date === today),
     ...openTasks.filter((t) => t.due_date === today).map((t) => taskItem(snap, t, today)),
+    ...(snap.maintenance ?? []).filter((m) => m.next_due && m.next_due <= today).map((m) => upkeepItem(snap, m, today)),
   ].sort(byWhen);
 
   const todayKeys = new Set(todayItems.map((i) => i.key));
@@ -123,6 +132,7 @@ export function buildBrief(snap: Snapshot, today: string, hour: number, me: stri
     ...snap.notes
       .filter((n) => n.on_date && n.on_date > today && n.status === "open")
       .map((n): BriefItem => ({ key: `n:${n.id}`, kind: "note", title: n.title, date: n.on_date, time: null, when: formatDay(n.on_date!, today), who: null, overdue: false, note: n })),
+    ...(snap.maintenance ?? []).filter((m) => m.next_due && m.next_due > today).map((m) => upkeepItem(snap, m, today)),
   ]
     .filter((i) => i.date && i.date > today && diffDays(i.date, today) <= 30 && !priorities.some((p) => p.key === i.key))
     .sort(byWhen)

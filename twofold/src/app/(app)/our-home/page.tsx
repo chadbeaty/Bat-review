@@ -6,6 +6,10 @@ import { Icon } from "@/components/Icon";
 import { useHousehold } from "@/components/household";
 import { ShoppingRow, TaskRow, TaskSheet } from "@/components/items";
 import { Button, Empty, InkMark, Segmented, useToast } from "@/components/ui";
+import { Bills } from "@/components/bills";
+import { Info } from "@/components/info";
+import { Projects } from "@/components/projects";
+import { Upkeep } from "@/components/upkeep";
 import { aisleFor, listForAisle } from "@/lib/ai/lexicon";
 import { responsibilities } from "@/lib/briefing";
 import { addDays } from "@/lib/dates";
@@ -54,7 +58,7 @@ function Tasks() {
   }, [shown, today, filter]);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
       <div>
         <form
           className="sheet mb-4 flex items-center gap-2 px-3 py-2"
@@ -264,35 +268,49 @@ function Shopping() {
   );
 }
 
+const TABS = [
+  { key: "tasks", label: "Tasks", title: "What needs doing" },
+  { key: "shopping", label: "Shopping", title: "What we need" },
+  { key: "upkeep", label: "Upkeep", title: "Keeping the house running" },
+  { key: "projects", label: "Projects", title: "Bigger jobs" },
+  { key: "bills", label: "Bills", title: "Bills and deadlines" },
+  { key: "info", label: "Info", title: "Things worth keeping" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+
 function OurHome() {
   const params = useSearchParams();
   const router = useRouter();
-  const tab = params.get("tab") === "shopping" ? "shopping" : "tasks";
-  const { snap } = useHousehold();
-  const openTasks = snap.tasks.filter((t) => t.status === "open").length;
-  const openItems = snap.items.filter((i) => !i.purchased).length;
+  const tab: Tab = TABS.find((t) => t.key === params.get("tab"))?.key ?? "tasks";
+  const { snap, today } = useHousehold();
+  const counts: Record<Tab, number> = {
+    tasks: snap.tasks.filter((t) => t.status === "open").length,
+    shopping: snap.items.filter((i) => !i.purchased).length,
+    upkeep: snap.maintenance.filter((m) => m.next_due && m.next_due <= addDays(today, 14)).length,
+    projects: snap.projects.filter((p) => p.status === "active" || p.status === "planning").length,
+    bills: snap.reminders.filter((r) => ["bill", "deadline", "renewal"].includes(r.kind) && !r.done && r.remind_on <= addDays(today, 30)).length,
+    info: snap.info.length,
+  };
+  const current = TABS.find((t) => t.key === tab)!;
   return (
     <div className="mx-auto max-w-5xl">
-      <PageTitle eyebrow="Our Home" title={tab === "shopping" ? "What we need" : "What needs doing"} tone="var(--color-walnut)" />
-      <div className="mb-6 flex gap-6 border-b border-crease" role="tablist">
-        {(
-          [
-            ["tasks", "Tasks", openTasks],
-            ["shopping", "Shopping", openItems],
-          ] as const
-        ).map(([k, label, n]) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => router.replace(k === "tasks" ? "/our-home" : "/our-home?tab=shopping", { scroll: false })}
-            className={`-mb-px border-b-2 pb-2.5 text-[15px] transition-colors ${tab === k ? "border-walnut text-ink" : "border-transparent text-ink-3 hover:text-ink-2"}`}
-          >
-            {label} <span className="tabular text-ink-4">{n}</span>
-          </button>
-        ))}
+      <PageTitle eyebrow="Our Home" title={current.title} tone="var(--color-walnut)" />
+      <div className="no-scrollbar -mx-4 mb-6 overflow-x-auto px-4">
+        <div className="flex min-w-max gap-6 border-b border-crease" role="tablist">
+          {TABS.map(({ key, label }) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => router.replace(key === "tasks" ? "/our-home" : `/our-home?tab=${key}`, { scroll: false })}
+              className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 text-[15px] transition-colors ${tab === key ? "border-walnut text-ink" : "border-transparent text-ink-3 hover:text-ink-2"}`}
+            >
+              {label} {counts[key] ? <span className="tabular text-ink-4">{counts[key]}</span> : null}
+            </button>
+          ))}
+        </div>
       </div>
-      {tab === "shopping" ? <Shopping /> : <Tasks />}
+      {tab === "shopping" ? <Shopping /> : tab === "upkeep" ? <Upkeep /> : tab === "projects" ? <Projects /> : tab === "bills" ? <Bills /> : tab === "info" ? <Info /> : <Tasks />}
     </div>
   );
 }

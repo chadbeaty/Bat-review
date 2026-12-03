@@ -3,8 +3,8 @@
   signal. Data never goes through here: API calls and the database connection always use the network, and changes
   made offline wait in the app's own outbox until the connection is back.
 */
-const VERSION = "twofold-v1";
-const SHELL = ["/home", "/brain", "/our-home", "/our-time", "/us", "/settings"];
+const VERSION = "twofold-v2";
+const SHELL = ["/home", "/brain", "/our-home", "/our-time", "/our-time/plan", "/us", "/settings"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -57,4 +57,41 @@ self.addEventListener("fetch", (event) => {
         .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/home")).then((hit) => hit || Response.error())),
     );
   }
+});
+
+/* ── Notifications while TwoFold is closed ───────────────────────────────────────────────────────── */
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "TwoFold", body: event.data ? event.data.text() : "" };
+  }
+  const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/home";
+  event.waitUntil(
+    self.registration.showNotification(data.title || "TwoFold", {
+      body: data.body || "",
+      tag: data.tag || undefined,
+      icon: "/icon",
+      badge: "/icon",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/home";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if (new URL(w.url).origin === self.location.origin && "focus" in w) {
+          w.navigate(url);
+          return w.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

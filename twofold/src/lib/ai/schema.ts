@@ -41,6 +41,10 @@ export const Recurrence = z.object({
   freq: z.enum(["daily", "weekly", "monthly", "yearly"]),
   interval: z.number().int().min(1).max(24).default(1),
   weekdays: z.array(z.enum(WEEKDAYS)).max(7).optional(),
+  /** Monthly by weekday: 1–4 = first…fourth, -1 = last (with one weekday: "the first Monday"). */
+  setpos: z.number().int().min(-1).max(4).refine((n) => n !== 0).optional(),
+  /** Last date it can happen on. */
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 export type Recurrence = z.infer<typeof Recurrence>;
 
@@ -59,6 +63,8 @@ export const CaptureItem = z.object({
   owner: z.string().trim().max(40).nullish(),
   due_date: isoDate.nullish(),
   due_time: hhmm.nullish(),
+  end_time: hhmm.nullish(),
+  location: z.string().trim().max(200).nullish(),
   priority: z.enum(["low", "normal", "high"]).default("normal"),
   estimated_cost: z.number().min(0).max(1_000_000).nullish(),
   related_person: z.string().trim().max(40).nullish(),
@@ -101,7 +107,7 @@ export const CAPTURE_JSON_SCHEMA = {
         additionalProperties: false,
         required: [
           "type", "title", "description", "category", "aisle", "list", "quantity", "owner", "due_date", "due_time",
-          "priority", "estimated_cost", "related_person", "recurrence", "question", "needs", "confidence",
+          "end_time", "location", "priority", "estimated_cost", "related_person", "recurrence", "question", "needs", "confidence",
         ],
         properties: {
           type: { type: "string", enum: [...ITEM_TYPES] },
@@ -114,6 +120,8 @@ export const CAPTURE_JSON_SCHEMA = {
           owner: { type: ["string", "null"] },
           due_date: { type: ["string", "null"], description: "YYYY-MM-DD" },
           due_time: { type: ["string", "null"], description: "HH:MM, 24-hour" },
+          end_time: { type: ["string", "null"], description: "HH:MM, 24-hour, only if an end was stated" },
+          location: { type: ["string", "null"], description: "Only if a place was stated" },
           priority: { type: "string", enum: ["low", "normal", "high"] },
           estimated_cost: { type: ["number", "null"] },
           related_person: { type: ["string", "null"] },
@@ -123,11 +131,13 @@ export const CAPTURE_JSON_SCHEMA = {
               {
                 type: "object",
                 additionalProperties: false,
-                required: ["freq", "interval", "weekdays"],
+                required: ["freq", "interval", "weekdays", "setpos", "until"],
                 properties: {
                   freq: { type: "string", enum: ["daily", "weekly", "monthly", "yearly"] },
                   interval: { type: "integer" },
                   weekdays: { type: ["array", "null"], items: { type: "string", enum: [...WEEKDAYS] } },
+                  setpos: { type: ["integer", "null"], description: "Monthly by weekday: 1-4 for first-fourth, -1 for last" },
+                  until: { type: ["string", "null"], description: "YYYY-MM-DD, last possible date, only if stated" },
                 },
               },
             ],
@@ -143,9 +153,12 @@ export const CAPTURE_JSON_SCHEMA = {
 
 /** Normalizes provider output (nulls in recurrence.weekdays etc.) before validation. */
 export function parseCaptureResult(raw: unknown): CaptureResult {
-  const value = raw as { items?: { recurrence?: { weekdays?: unknown } | null }[] };
+  const value = raw as { items?: { recurrence?: Record<string, unknown> | null }[] };
   for (const item of value?.items ?? []) {
-    if (item?.recurrence && item.recurrence.weekdays == null) delete item.recurrence.weekdays;
+    const r = item?.recurrence;
+    if (!r) continue;
+    for (const k of ["weekdays", "setpos", "until"]) if (r[k] == null) delete r[k];
+    if (r.setpos === 0) delete r.setpos;
   }
   return CaptureResult.parse(raw);
 }

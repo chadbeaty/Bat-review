@@ -26,7 +26,13 @@ export interface Store {
   update<T extends TableName>(table: T, match: Record<string, string>, patch: Partial<Tables[T]>): Promise<void>;
   rpc<R = unknown>(fn: string, args: Record<string, unknown>): Promise<R>;
   subscribe(onChange: (e: ChangeEvent) => void, onStatus: (s: LiveStatus) => void): () => void;
+  /** Photos and documents: private storage, readable only through short-lived links. */
+  putFile(path: string, file: Blob): Promise<void>;
+  fileUrl(path: string): Promise<string>;
+  removeFile(path: string): Promise<void>;
 }
+
+export const FILE_BUCKET = "household-files";
 
 /** Tables whose rows stream between partners. */
 export const LIVE_TABLES: TableName[] = [
@@ -44,4 +50,10 @@ export const LIVE_TABLES: TableName[] = [
   "ai_actions",
   "activity_log",
   "notifications",
+  "projects",
+  "info_items",
+  "maintenance",
+  "maintenance_log",
+  "files",
+  "briefings",
 ];

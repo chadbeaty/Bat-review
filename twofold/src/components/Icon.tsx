@@ -161,6 +161,50 @@ const PATHS: Record<string, React.ReactNode> = {
     </>
   ),
   dot: <circle cx="12" cy="12" r="1.6" fill="currentColor" />,
+  wrench: (
+    <>
+      <path d="M14.5 5.5a4 4 0 0 0 4.9 4.9L11 18.8a2 2 0 0 1-2.8-2.8l8.4-8.4" />
+      <path d="M14.5 5.5 17 3l1 3 3 1-2.5 2.5" strokeOpacity=".45" />
+    </>
+  ),
+  folder: (
+    <>
+      <path d="M3.5 7.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z" />
+    </>
+  ),
+  note: (
+    <>
+      <path d="M6 3.5h8l4 4V20.5H6z" />
+      <path d="M14 3.5v4h4" strokeOpacity=".45" />
+      <path d="M9 12h6M9 15.5h6" />
+    </>
+  ),
+  receipt: (
+    <>
+      <path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z" />
+      <path d="M9 9h6M9 12.5h6" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z" />
+      <circle cx="12" cy="10" r="2.2" />
+    </>
+  ),
+  clip: <path d="M15.5 7.5 8.6 14.4a2 2 0 0 0 2.8 2.8l7.4-7.4a4 4 0 0 0-5.6-5.6l-7.6 7.6a6 6 0 0 0 8.5 8.5L20 14.5" />,
+  photo: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="m20.5 16-5-5-8 8" />
+    </>
+  ),
+  lockopen: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

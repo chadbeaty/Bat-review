@@ -60,9 +60,29 @@ export function weekdayOf(iso: IsoDate): Weekday {
   return WEEKDAYS[toUtc(iso).getUTCDay()];
 }
 
-/** The next date after `from` that a recurrence lands on. */
+/** The nth (1–4) or last (-1) given weekday of the month that `iso` falls in. */
+export function nthWeekdayOfMonth(iso: IsoDate, weekday: Weekday, setpos: number): IsoDate {
+  const first = `${iso.slice(0, 7)}-01`;
+  if (setpos > 0) {
+    let d = first;
+    while (weekdayOf(d) !== weekday) d = addDays(d, 1);
+    return addDays(d, 7 * (setpos - 1));
+  }
+  let d = addDays(addMonths(first, 1), -1);
+  while (weekdayOf(d) !== weekday) d = addDays(d, -1);
+  return d;
+}
+
+/** The next date after `from` that a recurrence lands on (ignores `until`; see nextWithin). */
 export function nextOccurrence(from: IsoDate, r: Recurrence): IsoDate {
   const interval = Math.max(1, r.interval ?? 1);
+  if (r.freq === "monthly" && r.setpos && r.weekdays?.length) {
+    const wd = r.weekdays[0];
+    // This month's slot if it's still ahead, otherwise the one `interval` months on.
+    const here = nthWeekdayOfMonth(from, wd, r.setpos);
+    if (here > from) return here;
+    return nthWeekdayOfMonth(addMonths(`${from.slice(0, 7)}-01`, interval), wd, r.setpos);
+  }
   switch (r.freq) {
     case "daily":
       return addDays(from, interval);
@@ -84,12 +104,105 @@ export function nextOccurrence(from: IsoDate, r: Recurrence): IsoDate {
   }
 }
 
-/** Rolls a recurring date forward until it's on or after `today`. */
+/** The next date, or null once the series has ended (`until`). */
+export function nextWithin(from: IsoDate, r: Recurrence): IsoDate | null {
+  const d = nextOccurrence(from, r);
+  return r.until && d > r.until ? null : d;
+}
+
+/** Rolls a recurring date forward until it's on or after `today` (stops at the last date of a finished series). */
 export function upcomingOccurrence(start: IsoDate, r: Recurrence | null | undefined, today: IsoDate): IsoDate {
   if (!r) return start;
   let d = start;
-  for (let i = 0; i < 1000 && d < today; i++) d = nextOccurrence(d, r);
+  for (let i = 0; i < 1000 && d < today; i++) {
+    const n = nextWithin(d, r);
+    if (!n) return d;
+    d = n;
+  }
   return d;
+}
+
+/** Every date a (possibly recurring) item lands on between `from` and `to`, inclusive. */
+export function occurrencesBetween(start: IsoDate, r: Recurrence | null | undefined, from: IsoDate, to: IsoDate, limit = 400): IsoDate[] {
+  if (!r) return start >= from && start <= to ? [start] : [];
+  const out: IsoDate[] = [];
+  let d: IsoDate | null = start;
+  // Jump close to the window first, so a daily item that started years ago stays cheap.
+  if (d < from && r.freq === "daily") d = addDays(d, Math.floor(diffDays(from, d) / Math.max(1, r.interval ?? 1)) * Math.max(1, r.interval ?? 1));
+  for (let i = 0; d && d <= to && i < 5000 && out.length < limit; i++) {
+    if (d >= from && (!r.until || d <= r.until)) out.push(d);
+    d = nextWithin(d, r);
+  }
+  return out;
+}
+
+export type EveryUnit = "days" | "weeks" | "months" | "years";
+export function addEvery(iso: IsoDate, n: number, unit: EveryUnit): IsoDate {
+  switch (unit) {
+    case "days":
+      return addDays(iso, n);
+    case "weeks":
+      return addDays(iso, 7 * n);
+    case "months":
+      return addMonths(iso, n);
+    case "years":
+      return addMonths(iso, 12 * n);
+  }
+}
+
+export function describeEvery(n: number, unit: EveryUnit): string {
+  const one = unit.slice(0, -1);
+  if (n === 1) return `Every ${one}`;
+  if (unit === "months" && n === 12) return "Every year";
+  if (unit === "months" && n === 6) return "Twice a year";
+  if (unit === "months" && n === 3) return "Every 3 months";
+  return `Every ${n} ${unit}`;
+}
+
+/** Minutes since midnight for "HH:MM[:SS]". */
+export function minutesOf(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + (m || 0);
+}
+
+export function hhmm(minutes: number): string {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/** The UTC instant of a wall-clock date and time in a time zone (DST-safe). */
+export function zonedInstant(date: IsoDate, time: string, timeZone: string): Date {
+  const [y, mo, d] = date.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  // Two passes handle the offset changing across a DST boundary.
+  let t = guess;
+  for (let i = 0; i < 2; i++) {
+    const local = nowIn(timeZone, new Date(t));
+    const asUtc = Date.UTC(Number(local.date.slice(0, 4)), Number(local.date.slice(5, 7)) - 1, Number(local.date.slice(8, 10)), local.hour, Number(local.time.slice(3, 5)));
+    t += guess - asUtc;
+  }
+  return new Date(t);
+}
+
+/** Monday-first week containing `iso`. */
+export function weekStart(iso: IsoDate): IsoDate {
+  const i = WEEKDAYS.indexOf(weekdayOf(iso));
+  return addDays(iso, -((i + 6) % 7));
+}
+
+export function monthGrid(iso: IsoDate): IsoDate[] {
+  const first = `${iso.slice(0, 7)}-01`;
+  const start = weekStart(first);
+  const last = addDays(addMonths(first, 1), -1);
+  const days: IsoDate[] = [];
+  for (let d = start; d <= last || days.length % 7 !== 0; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+export function formatMonth(iso: IsoDate): string {
+  const dt = toUtc(iso);
+  return `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -108,6 +221,12 @@ export function formatDay(iso: IsoDate, today: IsoDate): string {
   return dt.getUTCFullYear() === toUtc(today).getUTCFullYear() ? base : `${base}, ${dt.getUTCFullYear()}`;
 }
 
+/** formatDay for the middle of a sentence: "tomorrow", "3 days ago", but "Sunday" and "Feb 5" keep their capitals. */
+export function dayInSentence(iso: IsoDate, today: IsoDate): string {
+  const d = formatDay(iso, today);
+  return /^(Today|Tomorrow|Yesterday)$/.test(d) ? d.toLowerCase() : d;
+}
+
 export function formatLongDate(iso: IsoDate): string {
   const dt = toUtc(iso);
   return `${DAY_NAMES[dt.getUTCDay()]}, ${MONTHS[dt.getUTCMonth()]} ${dt.getUTCDate()}`;
@@ -124,9 +243,22 @@ export function formatTime(t: string | null | undefined): string {
 
 const DAY_WORDS: Record<Weekday, string> = { SU: "Sunday", MO: "Monday", TU: "Tuesday", WE: "Wednesday", TH: "Thursday", FR: "Friday", SA: "Saturday" };
 
+const ORDINAL: Record<string, string> = { "1": "first", "2": "second", "3": "third", "4": "fourth", "-1": "last" };
+
 export function describeRecurrence(r: Recurrence | null | undefined): string {
   if (!r) return "";
+  const base = describeBase(r);
+  if (!r.until) return base;
+  const [, m, d] = r.until.split("-").map(Number);
+  return `${base}, until ${MONTHS[m - 1]} ${d}`;
+}
+
+function describeBase(r: Recurrence): string {
   const n = r.interval ?? 1;
+  if (r.freq === "monthly" && r.setpos && r.weekdays?.length) {
+    const what = `The ${ORDINAL[String(r.setpos)]} ${DAY_WORDS[r.weekdays[0]]}`;
+    return n === 1 ? `${what} of every month` : `${what}, every ${n} months`;
+  }
   switch (r.freq) {
     case "daily":
       return n === 1 ? "Every day" : `Every ${n} days`;

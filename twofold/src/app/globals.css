@@ -68,6 +68,13 @@ body {
   font-feature-settings: "ss01", "cv11";
 }
 
+/* Form fields in a row give way to the buttons beside them instead of pushing the page wider. */
+input,
+select,
+textarea {
+  min-width: 0;
+}
+
 ::selection {
   background: var(--color-fern-wash);
 }

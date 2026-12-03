@@ -7,12 +7,15 @@ import { useHousehold } from "@/components/household";
 import { TaskRow } from "@/components/items";
 import { Button, Empty, InkMark, Pill } from "@/components/ui";
 import { buildBrief, type BriefItem } from "@/lib/briefing";
+import { DailyBrief } from "@/components/BriefText";
+import { UpkeepRow } from "@/components/upkeep";
 import { formatLongDate } from "@/lib/dates";
 import { completeReminder } from "@/lib/data/ops";
 
 function BriefLine({ item }: { item: BriefItem }) {
   const { update, today } = useHousehold();
   if (item.task) return <TaskRow task={item.task} showCategory={false} />;
+  if (item.upkeep) return <UpkeepRow m={item.upkeep} compact />;
   return (
     <li className="flex items-center gap-3 py-3">
       <span className="flex h-11 w-11 -m-2 shrink-0 items-center justify-center">
@@ -51,9 +54,7 @@ export default function HomePage() {
           {formatLongDate(today)} · {names}
         </p>
         <h1 className="display text-[34px] font-normal sm:text-[46px]">{brief.greeting}</h1>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-ink-2 sm:text-[18px]" style={{ fontFamily: "var(--font-serif)" }} data-testid="briefing">
-          {brief.summary}
-        </p>
+        <DailyBrief />
       </section>
 
       <div className="mb-8">
@@ -136,7 +137,7 @@ export default function HomePage() {
             <ol className="relative border-l border-crease-2 pl-5">
               {brief.upcoming.map((i) => (
                 <li key={i.key} className="relative pb-4 last:pb-0">
-                  <span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full border border-paper" style={{ background: i.reminder?.kind === "birthday" || i.reminder?.kind === "anniversary" ? "var(--color-rose)" : i.task ? "var(--color-walnut)" : "var(--color-slate)" }} />
+                  <span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full border border-paper" style={{ background: i.reminder?.kind === "birthday" || i.reminder?.kind === "anniversary" ? "var(--color-rose)" : i.task || i.upkeep ? "var(--color-walnut)" : "var(--color-slate)" }} />
                   <p className="text-[13px] text-ink-3">{i.when}</p>
                   <p className="text-[15.5px] text-ink">
                     {i.title} {i.label && i.label !== "Reminder" ? <Pill className="ml-1 align-middle">{i.label}</Pill> : null}

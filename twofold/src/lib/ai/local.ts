@@ -1,5 +1,5 @@
 import * as chrono from "chrono-node";
-import { addDays, diffDays } from "../dates";
+import { addDays, addMonths, diffDays, nthWeekdayOfMonth } from "../dates";
 import {
   ADMIN_WORDS, APPOINTMENT_WORDS, BILL_WORDS, CLEANING_WORDS, ERRAND_WORDS, EVENT_WORDS, FINANCIAL_WORDS, KID_WORDS,
   MAINTENANCE, aisleFor, listForAisle,
@@ -12,7 +12,8 @@ import { WEEKDAYS, type CaptureContext, type CaptureItem, type CaptureResult, ty
   when no AI key is set or the provider fails, and the reference the AI output is tested against.
 */
 
-type When = { date: string | null; time: string | null; vague: boolean; text: string[]; recurrence: Recurrence | null };
+type When = { date: string | null; time: string | null; end: string | null; vague: boolean; text: string[]; recurrence: Recurrence | null };
+const ORDINALS: Record<string, number> = { first: 1, "1st": 1, second: 2, "2nd": 2, third: 3, "3rd": 3, fourth: 4, "4th": 4, last: -1 };
 
 const VAGUE = /\b(next month|this month|later this (?:month|year)|soon|sometime|some time|at some point|in a few weeks|in the spring|in the summer|in the fall|this year)\b/i;
 const WEEKDAY_WORDS: Record<string, Weekday> = {
@@ -26,6 +27,10 @@ function pad(n: number) {
 
 function findRecurrence(s: string): { rec: Recurrence | null; text: string | null } {
   let m: RegExpMatchArray | null;
+  // "the first Monday of every month", "every last Friday of the month"
+  if ((m = s.match(/\b(?:on\s+)?(?:every\s+|each\s+)?(?:the\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\s+(mon|tues|wednes|thurs|fri|satur|sun)day\s+(?:of\s+)?(?:every|each|the|a)\s+month\b/i))) {
+    return { rec: { freq: "monthly", interval: 1, weekdays: [WEEKDAY_WORDS[`${m[2].toLowerCase()}day`]], setpos: ORDINALS[m[1].toLowerCase()] }, text: m[0] };
+  }
   if ((m = s.match(/\b(every\s+other|every|each)\s+((?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?(?:\s*(?:,|and|&)\s*)?)+)/i))) {
     const days = [...m[2].matchAll(/(mon|tues|wednes|thurs|fri|satur|sun)day/gi)].map((d) => WEEKDAY_WORDS[`${d[1].toLowerCase()}day`]);
     return { rec: { freq: "weekly", interval: /other/i.test(m[1]) ? 2 : 1, weekdays: [...new Set(days)] }, text: m[0] };
@@ -46,11 +51,28 @@ function findRecurrence(s: string): { rec: Recurrence | null; text: string | nul
 }
 
 export function extractWhen(sentence: string, ctx: CaptureContext): When {
-  const out: When = { date: null, time: null, vague: false, text: [], recurrence: null };
+  const out: When = { date: null, time: null, end: null, vague: false, text: [], recurrence: null };
   const { rec, text: recText } = findRecurrence(sentence);
   if (rec) {
     out.recurrence = rec;
     if (recText) out.text.push(recText);
+  }
+  // "until June 5", "through the end of May": when a series stops.
+  let untilText: string | null = null;
+  const untilMatch = rec ? sentence.match(/\b(?:until|till|til|through|thru)\s+(?:the\s+end\s+of\s+)?([^,.;]+)/i) : null;
+  if (untilMatch && rec) {
+    const [uy, um, ud] = ctx.today.split("-").map(Number);
+    const u = chrono.parse(untilMatch[1], { instant: new Date(Date.UTC(uy, um - 1, ud, 12)), timezone: 0 }, { forwardDate: true })[0];
+    if (u) {
+      let until = `${u.start.get("year")}-${pad(u.start.get("month") ?? 1)}-${pad(u.start.get("day") ?? 1)}`;
+      // "until June" / "through the end of May" mean the whole month.
+      if (!u.start.isCertain("day") || /end\s+of/i.test(untilMatch[0])) until = addDays(addMonths(`${until.slice(0, 7)}-01`, 1), -1);
+      if (until >= ctx.today) {
+        rec.until = until;
+        untilText = untilMatch[0];
+        out.text.push(untilText);
+      }
+    }
   }
   const vague = sentence.match(VAGUE);
   if (vague) {
@@ -61,7 +83,8 @@ export function extractWhen(sentence: string, ctx: CaptureContext): When {
   const [hh, mm] = ctx.now.split(":").map(Number);
   const ref = new Date(Date.UTC(y, mo - 1, d, hh, mm));
   // Strip the recurrence words, but keep a weekday so "every Tuesday" lands on the next Tuesday.
-  let forChrono = recText ? sentence.replace(recText, rec?.weekdays?.length ? ` ${dayName(rec.weekdays[0])} ` : " ") : sentence;
+  let forChrono = recText ? sentence.replace(recText, rec?.weekdays?.length && !rec.setpos ? ` ${dayName(rec.weekdays[0])} ` : " ") : sentence;
+  if (untilText) forChrono = forChrono.replace(untilText, " ");
   if (vague) forChrono = forChrono.replace(vague[0], " ");
   forChrono = forChrono.replace(/\b(date[- ]night|night out|game night|movie night)\b/gi, " ");
   const results = chrono.parse(forChrono, { instant: ref, timezone: 0 }, { forwardDate: true });
@@ -74,6 +97,14 @@ export function extractWhen(sentence: string, ctx: CaptureContext): When {
       // "at 5" around the house means 5 pm.
       if (!r.start.isCertain("meridiem") && hour >= 1 && hour <= 6) hour += 12;
       out.time = `${pad(hour)}:${pad(r.start.get("minute") ?? 0)}`;
+      // "from 3 to 4", "3-4:30pm": an end time, on the same side of noon as the start unless stated.
+      if (r.end?.isCertain("hour")) {
+        let endHour = r.end.get("hour") ?? 0;
+        if (!r.end.isCertain("meridiem") && endHour < 12 && hour >= 12) endHour += 12;
+        if (endHour < hour && endHour + 12 < 24) endHour += 12;
+        const end = `${pad(endHour)}:${pad(r.end.get("minute") ?? 0)}`;
+        if (end > out.time) out.end = end;
+      }
     }
     if (!recText || !r.text.toLowerCase().includes(dayName(rec?.weekdays?.[0] ?? "MO").toLowerCase())) out.text.push(r.text);
     else out.text.push(r.text.replace(new RegExp(dayName(rec!.weekdays![0]), "i"), "").trim());
@@ -87,6 +118,11 @@ export function extractWhen(sentence: string, ctx: CaptureContext): When {
     const dt = new Date(Date.UTC(ty, month - 1, day));
     out.date = dt.toISOString().slice(0, 10);
     out.text.push(nth[0]);
+  }
+  if (out.recurrence?.setpos && out.recurrence.weekdays?.length && !r?.start.isCertain("day")) {
+    const wd = out.recurrence.weekdays[0];
+    const here = nthWeekdayOfMonth(ctx.today, wd, out.recurrence.setpos);
+    out.date = here >= ctx.today ? here : nthWeekdayOfMonth(addMonths(`${ctx.today.slice(0, 7)}-01`, 1), wd, out.recurrence.setpos);
   }
   if (out.recurrence && !out.date && out.recurrence.weekdays?.length) {
     for (let i = 0; i < 7; i++) {
@@ -274,7 +310,7 @@ export function parseLocally(input: string, ctx: CaptureContext): CaptureResult 
     const titleOf = () => clean(sentence, when.text, names);
     const related = [...kidNames, ...(ctx.people ?? []).filter((p) => p.kind !== "child").map((p) => p.name)].find((n) => new RegExp(`\\b${escape(n)}\\b`, "i").test(sentence)) ?? null;
     const base = { owner, related_person: related };
-    const mk = (partial: Parameters<typeof item>[0]) => item(partial, ask);
+    const mk = (partial: Parameters<typeof item>[0]) => item(partial.due_time && when.end && !partial.end_time ? { ...partial, end_time: when.end } : partial, ask);
 
     // Birthdays.
     const bday = sentence.match(/((?:my |our |the )?(?:[A-Za-z]+\s)?[A-Za-z]+)(?:'s|’s|s')\s+(?:\d+(?:st|nd|rd|th)\s+)?(?:birthday|bday|b-day)/i) ?? sentence.match(/(?:birthday|bday)\s+(?:for|of)\s+([A-Za-z]+(?:\s[A-Za-z]+)?)/i);

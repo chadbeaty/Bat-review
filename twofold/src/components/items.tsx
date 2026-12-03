@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import { TASK_CATEGORIES, type Recurrence } from "@/lib/ai/schema";
-import { describeRecurrence, formatDay, formatTime, upcomingOccurrence } from "@/lib/dates";
-import { completeReminder, completeTask } from "@/lib/data/ops";
+import { ALERT_CHOICES, clashesWith, defaultAlerts } from "@/lib/calendar";
+import { addDays, dayInSentence, describeRecurrence, formatDay, formatLongDate, formatTime, upcomingOccurrence, weekdayOf } from "@/lib/dates";
+import { completeReminder, completeTask, snoozeReminder } from "@/lib/data/ops";
 import type { Reminder, ShoppingItem, Task } from "@/lib/data/types";
 import { Icon } from "./Icon";
 import { useHousehold } from "./household";
@@ -85,7 +86,7 @@ export function TaskRow({ task, showCategory = true }: { task: Task; showCategor
     update("tasks", task, patch);
     const created = next ? insert("tasks", next) : null;
     toast({
-      text: created ? `Done. Next one ${formatDay(created.due_date!, today).toLowerCase()}.` : "Done.",
+      text: created ? `Done. Next one ${dayInSentence(created.due_date!, today)}.` : "Done.",
       tone: "ok",
       action: {
         label: "Undo",
@@ -362,14 +363,17 @@ const KIND_TONE: Record<Reminder["kind"], "slate" | "rose" | "ochre" | "plain" |
   bill: "ochre",
   deadline: "ochre",
   event: "slate",
+  renewal: "ochre",
+  school: "slate",
+  activity: "slate",
 };
-const KIND_LABEL: Record<Reminder["kind"], string> = { general: "Reminder", birthday: "Birthday", anniversary: "Anniversary", appointment: "Appointment", bill: "Bill", deadline: "Deadline", event: "Event" };
+export const KIND_LABEL: Record<Reminder["kind"], string> = { general: "Reminder", birthday: "Birthday", anniversary: "Anniversary", appointment: "Appointment", bill: "Bill", deadline: "Deadline", event: "Event", renewal: "Renewal", school: "School", activity: "Activity" };
 
-export function ReminderRow({ reminder }: { reminder: Reminder }) {
+export function ReminderRow({ reminder, on, clash }: { reminder: Reminder; on?: string; clash?: string | null }) {
   const { today, update, memberById } = useHousehold();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
-  const date = upcomingOccurrence(reminder.remind_on, reminder.recurrence, today);
+  const date = on ?? upcomingOccurrence(reminder.remind_on, reminder.recurrence, today);
   const [, m, d] = date.split("-");
   const month = new Date(`${date}T12:00:00Z`).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   return (
@@ -383,7 +387,15 @@ export function ReminderRow({ reminder }: { reminder: Reminder }) {
         <span className="block text-[15.5px] text-ink">{reminder.title}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-3">
           <span>{formatDay(date, today)}</span>
-          {reminder.remind_time ? <span>{formatTime(reminder.remind_time)}</span> : null}
+          {reminder.remind_time ? <span>{formatTime(reminder.remind_time)}{reminder.end_time ? `–${formatTime(reminder.end_time)}` : ""}</span> : null}
+          {reminder.amount != null ? <span className="tabular text-ink-2">{money(reminder.amount)}</span> : null}
+          {reminder.location ? (
+            <span className="inline-flex items-center gap-0.5">
+              <Icon name="pin" size={12} /> {reminder.location}
+            </span>
+          ) : null}
+          {reminder.snoozed_until && new Date(reminder.snoozed_until) > new Date() ? <span>Snoozed</span> : null}
+          {clash ? <span className="font-medium text-ochre">Overlaps {clash}</span> : null}
           {reminder.recurrence ? (
             <span className="inline-flex items-center gap-1">
               <Icon name="repeat" size={13} /> {describeRecurrence(reminder.recurrence)}
@@ -395,15 +407,15 @@ export function ReminderRow({ reminder }: { reminder: Reminder }) {
       {reminder.for_user_id ? <InkMark member={memberById(reminder.for_user_id)} size={22} /> : null}
       <Check
         done={reminder.done}
-        label={`Mark ${reminder.title} handled`}
+        label={`${MONEY_KINDS.includes(reminder.kind) ? "Mark paid:" : "Mark handled:"} ${reminder.title}`}
         ink="var(--color-slate)"
         onToggle={() => {
           const patch = completeReminder(reminder, today);
           update("reminders", reminder, patch);
           toast({
-            text: patch.remind_on ? `Handled. Next on ${formatDay(patch.remind_on, today)}.` : "Handled.",
+            text: patch.remind_on ? `${MONEY_KINDS.includes(reminder.kind) ? "Marked paid" : "Handled"}. Next on ${formatDay(patch.remind_on, today)}.` : MONEY_KINDS.includes(reminder.kind) ? "Marked paid." : "Handled.",
             tone: "ok",
-            action: { label: "Undo", run: () => update("reminders", reminder, { remind_on: reminder.remind_on, done: false, done_at: null }) },
+            action: { label: "Undo", run: () => update("reminders", { ...reminder, ...patch }, { remind_on: reminder.remind_on, done: false, done_at: null, snoozed_until: reminder.snoozed_until }) },
           });
         }}
       />
@@ -412,28 +424,147 @@ export function ReminderRow({ reminder }: { reminder: Reminder }) {
   );
 }
 
+const MONEY_KINDS: Reminder["kind"][] = ["bill", "deadline", "renewal"];
+export const money = (n: number | null | undefined) => (n == null ? "" : `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`);
+
+/** Repeat options, including "the second Tuesday" worked out from the chosen date. */
+function repeatOptionsFor(date: string): { value: string; label: string; r: Recurrence | null }[] {
+  const wd = weekdayOf(date);
+  const day = Number(date.slice(8, 10));
+  const nth = Math.ceil(day / 7);
+  const isLast = addDays(date, 7).slice(5, 7) !== date.slice(5, 7);
+  const ord = ["", "first", "second", "third", "fourth"][Math.min(nth, 4)];
+  const dayName = formatLongDate(date).split(",")[0];
+  const extra: { value: string; label: string; r: Recurrence }[] = [];
+  if (nth <= 4) extra.push({ value: "nth", label: `Every month on the ${ord} ${dayName}`, r: { freq: "monthly", interval: 1, weekdays: [wd], setpos: nth } });
+  if (isLast) extra.push({ value: "last", label: `Every month on the last ${dayName}`, r: { freq: "monthly", interval: 1, weekdays: [wd], setpos: -1 } });
+  const weekly = REPEATS.map((x) => (x.r?.freq === "weekly" ? { ...x, r: { ...x.r, weekdays: [wd] } } : x));
+  return [...weekly.slice(0, 5), ...extra, ...weekly.slice(5)];
+}
+
+function sameRule(a: Recurrence | null | undefined, b: Recurrence | null | undefined) {
+  if (!a || !b) return !a && !b;
+  return a.freq === b.freq && (a.interval ?? 1) === (b.interval ?? 1) && (a.setpos ?? 0) === (b.setpos ?? 0) && (!a.setpos || a.weekdays?.[0] === b.weekdays?.[0]);
+}
+
+function EventRepeat({ date, value, onChange }: { date: string; value: Recurrence | null; onChange: (r: Recurrence | null) => void }) {
+  const options = repeatOptionsFor(date);
+  const hit = options.find((o) => sameRule(o.r, value));
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label htmlFor="r-repeat">Repeats</Label>
+        <select id="r-repeat" className="field" value={hit?.value ?? "custom"} onChange={(e) => {
+          const r = options.find((o) => o.value === e.target.value)?.r ?? null;
+          onChange(r ? { ...r, ...(value?.until ? { until: value.until } : {}) } : null);
+        }}>
+          {!hit ? <option value="custom">{describeRecurrence(value)}</option> : null}
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {value ? (
+        <div>
+          <Label htmlFor="r-until" hint="optional">
+            Last time
+          </Label>
+          <input id="r-until" type="date" className="field" min={date} value={value.until ?? ""} onChange={(e) => {
+            const { until: _drop, ...rest } = value;
+            void _drop;
+            onChange(e.target.value ? { ...rest, until: e.target.value } : rest);
+          }} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AlertPicker({ kind, timed, value, onChange }: { kind: string; timed: boolean; value: number[] | null; onChange: (v: number[] | null) => void }) {
+  const current = value ?? defaultAlerts(kind, timed);
+  const choices = ALERT_CHOICES.filter((c) => timed || c.value === 0 || c.value >= 1440);
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-[13px] text-ink-2">
+        Alerts <span className="text-ink-4">{value ? "" : "· the usual for this kind"}</span>
+      </legend>
+      <div className="flex flex-wrap gap-1.5">
+        {choices.map((c) => {
+          const on = current.includes(c.value);
+          return (
+            <button
+              key={c.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                const next = on ? current.filter((x) => x !== c.value) : [...current, c.value].sort((a, b) => b - a);
+                onChange(next.slice(0, 4));
+              }}
+              className={`h-8 rounded-full px-3 text-[12.5px] ${on ? "bg-slate text-paper" : "bg-paper-2 text-ink-2 hover:bg-crease/60"}`}
+            >
+              {c.value === 0 ? (timed ? "At the time" : "On the day") : c.label}
+            </button>
+          );
+        })}
+      </div>
+      {value ? (
+        <button type="button" className="mt-1.5 text-[12.5px] text-ink-3 underline decoration-crease underline-offset-4" onClick={() => onChange(null)}>
+          Back to the usual
+        </button>
+      ) : null}
+    </fieldset>
+  );
+}
+
 export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Reminder; onClose: () => void; initial?: Partial<Reminder> }) {
-  const { insert, update, today } = useHousehold();
+  const { insert, update, today, snap } = useHousehold();
   const toast = useToast();
-  const [r, setR] = useState<Partial<Reminder>>(reminder ?? { title: "", kind: "general", remind_on: today, remind_time: null, recurrence: null, for_user_id: null, notes: null, ...initial });
+  const [r, setR] = useState<Partial<Reminder>>(
+    reminder ?? { title: "", kind: "general", remind_on: today, remind_time: null, end_time: null, location: null, amount: null, alerts: null, recurrence: null, for_user_id: null, notes: null, ...initial },
+  );
+  const [amountText, setAmountText] = useState(r.amount != null ? String(r.amount) : "");
+  const isMoney = MONEY_KINDS.includes(r.kind ?? "general");
+  const start = r.remind_time?.slice(0, 5) || null;
+  const end = start && r.end_time ? r.end_time.slice(0, 5) : null;
+  const clashes = r.remind_on && start && !MONEY_KINDS.includes(r.kind ?? "general") ? clashesWith(snap, { date: r.remind_on, start, end, ignoreId: reminder?.id }) : [];
+  const badEnd = Boolean(start && end && end <= start);
+  const amount = amountText.trim() ? Number(amountText.replace(/[$,\s]/g, "")) : null;
+  const badAmount = amount != null && (!Number.isFinite(amount) || amount < 0);
+
   function save() {
     const title = (r.title ?? "").trim();
-    if (!title || !r.remind_on) return;
-    const clean = { title, kind: r.kind, remind_on: r.remind_on, remind_time: r.remind_time || null, recurrence: r.recurrence ?? null, for_user_id: r.for_user_id ?? null, notes: r.notes?.trim() || null };
+    if (!title || !r.remind_on || badEnd || badAmount) return;
+    const clean: Partial<Reminder> = {
+      title,
+      kind: r.kind,
+      remind_on: r.remind_on,
+      remind_time: start,
+      end_time: end,
+      location: r.location?.trim() || null,
+      amount: isMoney ? amount : null,
+      alerts: r.alerts ?? null,
+      recurrence: r.recurrence ?? null,
+      for_user_id: r.for_user_id ?? null,
+      notes: r.notes?.trim() || null,
+    };
     if (reminder) update("reminders", reminder, clean);
     else {
       insert("reminders", clean);
-      toast({ text: `Reminder set for ${formatDay(r.remind_on, today).toLowerCase()}.`, tone: "ok" });
+      toast({ text: `On the calendar for ${dayInSentence(r.remind_on, today)}.`, tone: "ok" });
     }
     onClose();
   }
+
+  const happening = reminder && upcomingOccurrence(reminder.remind_on, reminder.recurrence, today) <= today;
   return (
     <Sheet
       open
       onClose={onClose}
-      title={reminder ? "Reminder" : "New reminder"}
+      title={reminder ? r.title || "Event" : "Add to Our Time"}
       footer={
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           {reminder ? (
             <Button
               tone="quiet"
@@ -441,7 +572,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
               className="text-alert"
               onClick={() => {
                 update("reminders", reminder, { deleted_at: new Date().toISOString() });
-                toast({ text: "Reminder removed.", tone: "ok", action: { label: "Undo", run: () => update("reminders", { ...reminder, deleted_at: "x" }, { deleted_at: null }) } });
+                toast({ text: "Removed.", tone: "ok", action: { label: "Undo", run: () => update("reminders", { ...reminder, deleted_at: "x" }, { deleted_at: null }) } });
                 onClose();
               }}
             >
@@ -450,45 +581,77 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
           ) : (
             <span />
           )}
-          <Button onClick={save} disabled={!r.title?.trim() || !r.remind_on}>
-            {reminder ? "Save" : "Set reminder"}
+          <Button onClick={save} disabled={!r.title?.trim() || !r.remind_on || badEnd || badAmount}>
+            {reminder ? "Save" : clashes.length ? "Add anyway" : "Add it"}
           </Button>
         </div>
       }
     >
       <div className="space-y-4">
         <div>
-          <Label htmlFor="r-title">Remind us about</Label>
+          <Label htmlFor="r-title">What</Label>
           <input id="r-title" data-autofocus className="field" value={r.title ?? ""} maxLength={200} onChange={(e) => setR({ ...r, title: e.target.value })} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="r-date">Date</Label>
+        <div>
+          <Label htmlFor="r-kind">Kind</Label>
+          <select
+            id="r-kind"
+            className="field"
+            value={r.kind}
+            onChange={(e) => setR({ ...r, kind: e.target.value as Reminder["kind"], recurrence: ["birthday", "anniversary"].includes(e.target.value) && !r.recurrence ? { freq: "yearly", interval: 1 } : r.recurrence })}
+          >
+            {Object.entries(KIND_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="col-span-3 sm:col-span-1">
+            <Label htmlFor="r-date">{isMoney ? "Due" : "Date"}</Label>
             <input id="r-date" type="date" className="field" value={r.remind_on ?? ""} onChange={(e) => setR({ ...r, remind_on: e.target.value })} />
           </div>
           <div>
             <Label htmlFor="r-time" hint="optional">
-              Time
+              Starts
             </Label>
-            <input id="r-time" type="time" className="field" value={r.remind_time?.slice(0, 5) ?? ""} onChange={(e) => setR({ ...r, remind_time: e.target.value || null })} />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="r-kind">Kind</Label>
-            <select id="r-kind" className="field" value={r.kind} onChange={(e) => setR({ ...r, kind: e.target.value as Reminder["kind"], recurrence: ["birthday", "anniversary"].includes(e.target.value) && !r.recurrence ? { freq: "yearly", interval: 1 } : r.recurrence })}>
-              {Object.entries(KIND_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
+            <input id="r-time" type="time" className="field" value={start ?? ""} onChange={(e) => setR({ ...r, remind_time: e.target.value || null })} />
           </div>
           <div>
-            <Label htmlFor="r-repeat">Repeats</Label>
-            <RepeatSelect id="r-repeat" value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
+            <Label htmlFor="r-end" hint="optional">
+              Ends
+            </Label>
+            <input id="r-end" type="time" className="field" disabled={!start} value={end ?? ""} onChange={(e) => setR({ ...r, end_time: e.target.value || null })} />
           </div>
         </div>
+        {badEnd ? <p className="text-[13px] text-alert">The end time is before the start.</p> : null}
+        {clashes.length ? (
+          <div className="rounded-md border border-ochre/50 bg-ochre/10 px-3 py-2.5 text-[13.5px] text-ink-2" role="status" data-testid="clash-warning">
+            <p className="font-medium text-ink">That overlaps with {clashes.map((c) => c.title).join(" and ")}.</p>
+            <p className="mt-0.5">
+              {clashes.map((c) => `${c.title} ${formatTime(c.start)}${c.end ? `–${formatTime(c.end)}` : ""}`).join(" · ")}. You can still add it.
+            </p>
+          </div>
+        ) : null}
+        {isMoney ? (
+          <div>
+            <Label htmlFor="r-amount" hint="optional">
+              Amount
+            </Label>
+            <input id="r-amount" inputMode="decimal" className="field" placeholder="$0" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
+            {badAmount ? <p className="mt-1 text-[13px] text-alert">That doesn&apos;t look like an amount.</p> : <p className="mt-1 text-[12.5px] text-ink-3">For your own tracking. TwoFold never pays anything.</p>}
+          </div>
+        ) : (
+          <div>
+            <Label htmlFor="r-where" hint="optional">
+              Where
+            </Label>
+            <input id="r-where" className="field" maxLength={200} value={r.location ?? ""} onChange={(e) => setR({ ...r, location: e.target.value })} />
+          </div>
+        )}
+        <EventRepeat date={r.remind_on || today} value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
+        <AlertPicker kind={r.kind ?? "general"} timed={Boolean(start)} value={r.alerts ?? null} onChange={(v) => setR({ ...r, alerts: v })} />
         <div>
           <Label>For</Label>
           <OwnerPicker value={r.for_user_id ?? null} onChange={(v) => setR({ ...r, for_user_id: v })} label="For" />
@@ -499,6 +662,28 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
           </Label>
           <input id="r-notes" className="field" value={r.notes ?? ""} maxLength={2000} onChange={(e) => setR({ ...r, notes: e.target.value })} />
         </div>
+        {reminder && happening ? (
+          <div className="flex flex-wrap items-center gap-2 border-t border-crease pt-4">
+            <span className="text-[13px] text-ink-3">Not now?</span>
+            {[
+              [60, "Remind me in an hour"],
+              [60 * 24, "Tomorrow"],
+            ].map(([m, label]) => (
+              <Button
+                key={m}
+                size="sm"
+                tone="line"
+                onClick={() => {
+                  update("reminders", reminder, snoozeReminder(Number(m)));
+                  toast({ text: `Snoozed. We'll nudge you ${Number(m) === 60 ? "in an hour" : "tomorrow"}.`, tone: "ok" });
+                  onClose();
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
       </div>
     </Sheet>
   );

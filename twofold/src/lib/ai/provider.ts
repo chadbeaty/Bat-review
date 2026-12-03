@@ -39,6 +39,11 @@ Turn what one partner typed into separate, concrete items for their shared house
 - owner: "me" if the writer commits ("I'll", "I promised"), "partner" if they ask the other person ("can you") or name
   them, otherwise null. If they say "someone", add "owner" to needs.
 - recurrence only when stated or when it's standard home maintenance (furnace filter: monthly, interval 3).
+  "The first Monday of every month" is monthly with weekdays ["MO"] and setpos 1 ("last Friday" is setpos -1).
+  "until June 5" sets until. Otherwise setpos and until are null.
+- end_time and location only when stated ("3 to 4 at the library").
+- household_project is a multi-step home project (garage, nursery, kitchen refresh). reference is information to keep
+  (model numbers, wifi passwords, warranty details, a contractor's name).
 - Never invent facts: no made-up prices, places, phone numbers or dates. estimated_cost only if a number was given.
 - category (tasks): kids, cleaning, shopping, errands, household, financial, administrative, personal, other.
 - aisle and list only for shopping items. summary: one calm sentence naming what you found.

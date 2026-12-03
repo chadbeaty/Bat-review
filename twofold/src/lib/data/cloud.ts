@@ -1,6 +1,6 @@
 "use client";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { LIVE_TABLES, StoreError, type LiveStatus, type Store } from "./store";
+import { FILE_BUCKET, LIVE_TABLES, StoreError, type LiveStatus, type Store } from "./store";
 import type { ChangeEvent, Snapshot, TableName, Tables } from "./types";
 
 function daysAgo(n: number) {
@@ -30,10 +30,25 @@ export class CloudStore implements Store {
     public householdId: string,
   ) {}
 
+  async putFile(path: string, file: Blob): Promise<void> {
+    const { error } = await this.sb.storage.from(FILE_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+    if (error) throw toStoreError(error, "That file couldn't be uploaded.");
+  }
+
+  async fileUrl(path: string): Promise<string> {
+    const { data, error } = await this.sb.storage.from(FILE_BUCKET).createSignedUrl(path, 600);
+    if (error || !data) throw toStoreError(error, "That file couldn't be opened.");
+    return data.signedUrl;
+  }
+
+  async removeFile(path: string): Promise<void> {
+    await this.sb.storage.from(FILE_BUCKET).remove([path]);
+  }
+
   async load(): Promise<Snapshot> {
     const h = this.householdId;
     const q = this.sb;
-    const [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications, comments] = await Promise.all([
+    const [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications, comments, projects, info, maintenance, maintenanceLog, files, briefings] = await Promise.all([
       q.from("households").select("*").eq("id", h).single(),
       q.from("household_members").select("*").eq("household_id", h).order("joined_at"),
       q.from("household_people").select("*").eq("household_id", h).is("deleted_at", null).order("created_at"),
@@ -48,8 +63,14 @@ export class CloudStore implements Store {
       q.from("activity_log").select("*").eq("household_id", h).order("created_at", { ascending: false }).limit(80),
       q.from("notifications").select("*").eq("user_id", this.userId).order("created_at", { ascending: false }).limit(30),
       q.from("task_comments").select("*").eq("household_id", h).is("deleted_at", null).order("created_at", { ascending: false }).limit(300),
+      q.from("projects").select("*").eq("household_id", h).is("deleted_at", null).order("created_at"),
+      q.from("info_items").select("*").eq("household_id", h).is("deleted_at", null).order("title"),
+      q.from("maintenance").select("*").eq("household_id", h).is("deleted_at", null).order("next_due", { nullsFirst: false }),
+      q.from("maintenance_log").select("*").eq("household_id", h).is("deleted_at", null).order("done_on", { ascending: false }).limit(300),
+      q.from("files").select("*").eq("household_id", h).is("deleted_at", null).order("created_at"),
+      q.from("briefings").select("*").eq("household_id", h).is("deleted_at", null).gte("for_date", daysAgo(8).slice(0, 10)).order("for_date", { ascending: false }),
     ]);
-    const failed = [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications, comments].find((r) => r.error);
+    const failed = [household, members, people, prefs, memberPrefs, lists, items, tasks, reminders, notes, entries, activity, notifications, comments, projects, info, maintenance, maintenanceLog, files, briefings].find((r) => r.error);
     if (failed?.error) throw toStoreError(failed.error, "Couldn't load your household.");
     const entryIds = (entries.data ?? []).map((e) => e.id);
     const actions = entryIds.length ? await q.from("ai_actions").select("*").in("entry_id", entryIds) : { data: [], error: null };
@@ -70,6 +91,12 @@ export class CloudStore implements Store {
       actions: actions.data ?? [],
       activity: activity.data ?? [],
       notifications: notifications.data ?? [],
+      projects: projects.data ?? [],
+      info: info.data ?? [],
+      maintenance: maintenance.data ?? [],
+      maintenanceLog: maintenanceLog.data ?? [],
+      files: files.data ?? [],
+      briefings: briefings.data ?? [],
     };
   }
 

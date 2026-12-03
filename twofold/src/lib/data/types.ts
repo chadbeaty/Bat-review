@@ -13,7 +13,7 @@ export type HouseholdPrefs = { household_id: string; auto_organize_low_risk: boo
 export type MemberPrefs = {
   household_id: string;
   user_id: string;
-  notify: { reminders: boolean; assigned: boolean; partner_activity: boolean; briefing: boolean };
+  notify: { reminders: boolean; assigned: boolean; partner_activity: boolean; briefing: boolean; deadlines?: boolean; calendar_changes?: boolean; date_nights?: boolean; email?: boolean };
   channels: { in_app: boolean; push: boolean; email: boolean };
   quiet_start: string | null;
   quiet_end: string | null;
@@ -37,6 +37,7 @@ export type Task = Soft & {
   related_person: string | null;
   estimated_cost: number | null;
   source_entry_id: string | null;
+  project_id: string | null;
 };
 
 export type TaskComment = Soft & { id: string; household_id: string; task_id: string; body: string };
@@ -72,7 +73,71 @@ export type Reminder = Soft & {
   done_at: string | null;
   related_person: string | null;
   source_entry_id: string | null;
+  end_time: string | null;
+  location: string | null;
+  amount: number | null;
+  /** Minutes before the start (or 9:00 on the day for all-day items). Null = the default for the kind. */
+  alerts: number[] | null;
+  snoozed_until: string | null;
 };
+
+export type ProjectStatus = "idea" | "planning" | "active" | "paused" | "done";
+export type Project = Soft & {
+  id: string;
+  household_id: string;
+  title: string;
+  status: ProjectStatus;
+  budget: number | null;
+  spent: number | null;
+  target_date: string | null;
+  notes: string | null;
+  source_entry_id: string | null;
+};
+
+export type InfoKind = "appliance" | "warranty" | "contractor" | "instructions" | "product" | "document" | "other";
+export type InfoItem = Soft & {
+  id: string;
+  household_id: string;
+  kind: InfoKind;
+  title: string;
+  details: Record<string, string>;
+  notes: string | null;
+  expires_on: string | null;
+  is_private: boolean;
+  source_entry_id: string | null;
+};
+
+export type MaintenanceArea = "hvac" | "safety" | "water" | "appliance" | "seasonal" | "vehicle" | "inspection" | "exterior" | "other";
+export type EveryUnit = "days" | "weeks" | "months" | "years";
+export type Maintenance = Soft & {
+  id: string;
+  household_id: string;
+  title: string;
+  area: MaintenanceArea;
+  every_n: number;
+  every_unit: EveryUnit;
+  last_done: string | null;
+  next_due: string | null;
+  assignee_id: string | null;
+  notes: string | null;
+  info_id: string | null;
+  source_entry_id: string | null;
+};
+export type MaintenanceLog = Soft & { id: string; household_id: string; maintenance_id: string; done_on: string; done_by: string | null; note: string | null; cost: number | null };
+
+export type FileRow = Soft & {
+  id: string;
+  household_id: string;
+  entity: "project" | "info";
+  entity_id: string;
+  path: string;
+  name: string;
+  mime: string;
+  size: number;
+  is_private: boolean;
+};
+
+export type Briefing = Soft & { id: string; household_id: string; kind: "daily" | "weekly"; for_date: string; body: string; facts_hash: string; provider: string; model: string | null };
 
 export type Note = Soft & {
   id: string;
@@ -134,6 +199,12 @@ export type Tables = {
   ai_actions: AiAction;
   activity_log: Activity;
   notifications: AppNotification;
+  projects: Project;
+  info_items: InfoItem;
+  maintenance: Maintenance;
+  maintenance_log: MaintenanceLog;
+  files: FileRow;
+  briefings: Briefing;
 };
 export type TableName = keyof Tables;
 
@@ -154,6 +225,12 @@ export const KEYS: Record<TableName, string[]> = {
   ai_actions: ["id"],
   activity_log: ["id"],
   notifications: ["id"],
+  projects: ["id"],
+  info_items: ["id"],
+  maintenance: ["id"],
+  maintenance_log: ["id"],
+  files: ["id"],
+  briefings: ["id"],
 };
 
 export function keyOf(table: TableName, row: Record<string, unknown>): string {
@@ -176,6 +253,12 @@ export type Snapshot = {
   actions: AiAction[];
   activity: Activity[];
   notifications: AppNotification[];
+  projects: Project[];
+  info: InfoItem[];
+  maintenance: Maintenance[];
+  maintenanceLog: MaintenanceLog[];
+  files: FileRow[];
+  briefings: Briefing[];
 };
 
 /** Snapshot field for each live table (households/preferences are single rows). */
@@ -192,6 +275,12 @@ export const FIELD: Partial<Record<TableName, keyof Snapshot>> = {
   ai_actions: "actions",
   activity_log: "activity",
   notifications: "notifications",
+  projects: "projects",
+  info_items: "info",
+  maintenance: "maintenance",
+  maintenance_log: "maintenanceLog",
+  files: "files",
+  briefings: "briefings",
 };
 
 export type ChangeEvent = { table: TableName; type: "INSERT" | "UPDATE" | "DELETE"; row: Record<string, unknown> };

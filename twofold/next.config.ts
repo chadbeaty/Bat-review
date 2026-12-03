@@ -17,7 +17,7 @@ const ws = supabaseOrigin.replace(/^http/, "ws");
 
 const csp = [
   "default-src 'self'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   `connect-src 'self' ${supabaseOrigin} ${ws}`.trim(),

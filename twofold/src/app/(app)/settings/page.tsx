@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PageTitle } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
+import { CalendarLink, PushSetup } from "@/components/Connect";
 import { InvitePartner } from "@/components/Invite";
 import { setMode, useHousehold } from "@/components/household";
 import { Button, InkMark, Label, Sheet, Toggle, useToast } from "@/components/ui";
@@ -197,16 +198,38 @@ export default function SettingsPage() {
           label="Let the Brain know our first names"
           description="Helps it understand “Theo will…” or “Iris's form”. Only first names and ages are shared, never emails or anything else."
         />
+        <div className="border-t border-crease py-3">
+          <label htmlFor="brief-pref" className="text-[15px] text-ink">Briefings</label>
+          <p className="mb-2 text-[13px] text-ink-3">A short summary on Home each morning, and a weekly one on Plan the week. Written by AI when it&apos;s on, from your calendar and lists only.</p>
+          <select id="brief-pref" className="field w-auto" value={snap.prefs.briefing} onChange={(e) => update("household_preferences", snap.prefs, { briefing: e.target.value as typeof snap.prefs.briefing })}>
+            <option value="daily_weekly">Daily and weekly</option>
+            <option value="daily">Daily only</option>
+            <option value="weekly">Weekly only</option>
+            <option value="off">Off (no AI, plain summary only)</option>
+          </select>
+        </div>
       </Section>
 
       <Section title="Notifications">
         {prefs ? (
           <>
-            <Toggle checked={prefs.notify.reminders} onChange={(v) => setNotify({ reminders: v })} label="Reminders when they're due" />
+            <PushSetup />
+            <div className="border-t border-crease" />
+            <Toggle checked={prefs.notify.reminders} onChange={(v) => setNotify({ reminders: v })} label="Reminders and appointments" description="At the times you set on each one, or the usual for its kind." />
+            <div className="border-t border-crease" />
+            <Toggle checked={prefs.notify.deadlines ?? prefs.notify.reminders} onChange={(v) => setNotify({ deadlines: v })} label="Bills and deadlines" description="Three days ahead and on the day." />
+            <div className="border-t border-crease" />
+            <Toggle checked={prefs.notify.briefing} onChange={(v) => setNotify({ briefing: v })} label="Morning briefing at 7" />
             <div className="border-t border-crease" />
             <Toggle checked={prefs.notify.assigned} onChange={(v) => setNotify({ assigned: v })} label="When something is handed to me" />
             <div className="border-t border-crease" />
             <Toggle checked={prefs.notify.partner_activity} onChange={(v) => setNotify({ partner_activity: v })} label="Every change my partner makes" description="Off by default. Most couples find it too much." />
+            {mode === "cloud" ? (
+              <>
+                <div className="border-t border-crease" />
+                <Toggle checked={Boolean(prefs.notify.email)} onChange={(v) => setNotify({ email: v })} label="Email me as well" description="The same reminders, to the address you signed up with." />
+              </>
+            ) : null}
             <div className="border-t border-crease py-3">
               <Label>Quiet hours</Label>
               <div className="flex items-center gap-2">
@@ -230,6 +253,10 @@ export default function SettingsPage() {
             </div>
           </>
         ) : null}
+      </Section>
+
+      <Section title="Calendar apps">
+        <CalendarLink />
       </Section>
 
       <Section title="Install on your phone">
