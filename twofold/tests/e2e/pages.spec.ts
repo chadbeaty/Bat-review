@@ -18,7 +18,8 @@ test("privacy, sign-in, manifest and icons respond", async ({ page, request }) =
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: /kept between you/ })).toBeVisible();
   await page.goto("/signin");
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  // With database keys it's the sign-in form; without them (CI's demo build) it says accounts aren't on yet.
+  await expect(page.getByRole("heading", { name: /Welcome back|Accounts aren.t switched on yet/ })).toBeVisible();
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({ name: "TwoFold", start_url: "/home", display: "standalone" });
   expect((await request.get("/icon")).headers()["content-type"]).toContain("image/png");
