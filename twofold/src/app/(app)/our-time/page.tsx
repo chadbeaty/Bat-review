@@ -316,20 +316,21 @@ function OurTime() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageTitle eyebrow="Our Time" title="Our calendar" tone="var(--color-slate)">
-        Appointments, practices, birthdays, bills and upkeep for both of you, in one place.
+      <PageTitle
+        title="Calendar"
+        action={
+          <Button tone="ink" icon="plus" onClick={() => setAdding(true)}>
+            Add
+          </Button>
+        }
+      >
+        Both of your schedules, in one place.
       </PageTitle>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Segmented label="View" value={view} onChange={(v) => go(v)} options={VIEWS} />
-        <div className="flex items-center gap-2">
-          <Link href="/our-time/plan" className="inline-flex h-11 items-center gap-1.5 rounded-md border border-crease-2 bg-paper px-3.5 text-[14px] font-medium hover:border-ink-3">
-            <Icon name="calendar" size={17} /> Plan the week
-          </Link>
-          <Button tone="ink" icon="plus" onClick={() => setAdding(true)}>Add</Button>
-        </div>
+      <div className="mb-3">
+        <Segmented full label="View" value={view} onChange={(v) => go(v)} options={VIEWS} />
       </div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="overflow-x-auto no-scrollbar">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="no-scrollbar min-w-0 overflow-x-auto">
           <Segmented
             label="Whose"
             value={whose}
@@ -337,15 +338,24 @@ function OurTime() {
             options={[{ value: "", label: "Both of us" }, { value: me.user_id, label: me.display_name }, ...(partner ? [{ value: partner.user_id, label: partner.display_name }] : [])]}
           />
         </div>
-        {view !== "agenda" ? (
-          <div className="flex items-center gap-1">
-            <IconButton icon="back" label="Earlier" onClick={() => step(-1)} />
-            <p className="min-w-[10rem] text-center text-[15px] font-medium" aria-live="polite">{heading}</p>
-            <IconButton icon="chevron" label="Later" onClick={() => step(1)} />
-            {cursor !== today ? <Button size="sm" tone="quiet" onClick={() => go(view, today)}>Today</Button> : null}
-          </div>
-        ) : null}
+        <Link href="/our-time/plan" className="press inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[14.5px] font-semibold text-fern hover:bg-fern-wash">
+          <Icon name="calendar" size={17} /> Plan the week
+        </Link>
       </div>
+      {view !== "agenda" ? (
+        <div className="mb-4 flex items-center justify-between gap-1">
+          <IconButton icon="back" label="Earlier" onClick={() => step(-1)} />
+          <p className="min-w-0 flex-1 truncate text-center text-[16px] font-semibold" aria-live="polite">
+            {heading}
+          </p>
+          {cursor !== today ? (
+            <Button size="sm" tone="quiet" onClick={() => go(view, today)}>
+              Today
+            </Button>
+          ) : null}
+          <IconButton icon="chevron" label="Later" onClick={() => step(1)} />
+        </div>
+      ) : null}
 
       {upcomingClashes.length && view === "agenda" ? (
         <div className="mb-6 rounded-md border border-ochre/50 bg-ochre/10 px-4 py-3 text-[14px]" role="status" data-testid="clash-banner">

@@ -210,16 +210,16 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <section className="room-today slip settle mb-7 px-5 pb-5 pt-6 sm:px-7">
+      <section className="room-today slip settle mb-6 px-5 pb-4 pt-5 sm:px-7">
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-[14.5px] font-semibold text-[var(--room)]">{formatLongDate(today)}</p>
-            <h1 className="display mt-1 text-[36px] leading-[1.08] sm:text-[44px]">
+            <h1 className="t-title mt-1">
               {brief.greeting}, <span className="scribble-room">{first}</span>
               {brief.greeting === "Still up" ? "?" : ""}
             </h1>
           </div>
-          <Doodle name={hour >= 5 && hour < 18 ? "sun" : "moon"} size={80} className="doodle-in -mr-1 -mt-2 shrink-0" />
+          <Doodle name={hour >= 5 && hour < 18 ? "sun" : "moon"} size={64} className="doodle-in -mr-1 -mt-1 shrink-0" />
         </div>
         <DailyBrief compact />
       </section>

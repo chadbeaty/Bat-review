@@ -30,9 +30,7 @@ export default function UsPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageTitle eyebrow="Us" title="More of the good stuff" tone="var(--color-rose)">
-        The house runs better when you make time for each other. Keep the ideas and the dates that matter here.
-      </PageTitle>
+      <PageTitle title="Us">Dates that matter, and time for the two of you.</PageTitle>
 
       <section className="mb-10" aria-labelledby="dates-h">
         <div className="mb-2 flex items-baseline justify-between">

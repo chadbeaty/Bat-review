@@ -209,7 +209,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, f
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`press h-10 rounded-full px-4 text-[14.5px] font-semibold transition-all ${full ? "min-w-0 flex-1 truncate" : "shrink-0 whitespace-nowrap"} ${value === o.value ? "bg-paper text-ink shadow-[0_1px_3px_rgba(60,45,25,0.14)]" : "text-ink-3 hover:text-ink-2"}`}
+          className={`press h-10 rounded-full text-[14.5px] font-semibold transition-all ${full ? "min-w-0 flex-1 truncate px-2" : "shrink-0 whitespace-nowrap px-4"} ${value === o.value ? "bg-paper text-ink shadow-[0_1px_3px_rgba(60,45,25,0.14)]" : "text-ink-3 hover:text-ink-2"}`}
         >
           {o.label}
         </button>
@@ -239,6 +239,81 @@ export function Chips<T extends string>({ value, onChange, options, label }: { v
   );
 }
 
+/**
+  Category tabs that fit any phone: round pills in one row that scrolls sideways. The active one is always scrolled
+  into view, and a soft fade on the right edge shows there's more until you reach the end.
+*/
+export function ScrollTabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  const measure = useCallback(() => {
+    const el = row.current;
+    if (el) setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && on) {
+      const left = on.offsetLeft - 16;
+      const right = on.offsetLeft + on.offsetWidth + 32 - el.clientWidth;
+      if (el.scrollLeft > left) el.scrollTo({ left, behavior: "smooth" });
+      else if (el.scrollLeft < right) el.scrollTo({ left: right, behavior: "smooth" });
+    }
+    const id = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(id);
+  }, [value, measure]);
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
+  return (
+    <div ref={row} onScroll={measure} className={`no-scrollbar scroll-fade -mx-4 overflow-x-auto px-4 ${atEnd ? "at-end" : ""}`}>
+      <div role="tablist" aria-label={label} className="flex min-w-max gap-2 py-0.5">
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onChange(o.value)}
+              className={`press inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold transition-colors ${on ? "bg-ink text-paper" : "border border-crease-2 bg-paper text-ink-2 hover:border-ink-4"}`}
+            >
+              {o.label}
+              {o.count ? <span className={`tabular text-[13px] font-semibold ${on ? "text-paper/70" : "text-ink-4"}`}>{o.count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The one card: paper resting on the cream. */
+export function Card({ children, className = "", as: Tag = "section", ...rest }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "div" | "article" | "li" }) {
+  return (
+    <Tag {...rest} className={`card px-4 py-4 sm:px-5 ${className}`}>
+      {children}
+    </Tag>
+  );
+}
+
+/** Loading: soft placeholder lines in the shape of what's coming, never a bare spinner on a blank screen. */
+export function Skeleton({ lines = 3, className = "" }: { lines?: number; className?: string }) {
+  return (
+    <div className={`card space-y-3 px-4 py-4 ${className}`} aria-busy="true" aria-label="Loading">
+      <div className="skeleton h-4 w-2/5" />
+      {Array.from({ length: lines }, (_, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <div className="skeleton h-7 w-7 rounded-full" />
+          <div className="skeleton h-3.5 flex-1" style={{ maxWidth: `${85 - i * 12}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** "More options": details stay folded away until someone wants them. */
 export function More({ children, label = "More options", open: initial = false }: { children: React.ReactNode; label?: string; open?: boolean }) {
   const [open, setOpen] = useState(initial);
@@ -256,7 +331,7 @@ export function More({ children, label = "More options", open: initial = false }
 export function SectionTitle({ children, action, id }: { children: React.ReactNode; action?: React.ReactNode; id?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id={id} className="text-[19px] font-bold tracking-[-0.01em] text-ink">
+      <h2 id={id} className="t-section text-ink">
         {children}
       </h2>
       {action}

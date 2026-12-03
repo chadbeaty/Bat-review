@@ -119,14 +119,12 @@ function AskPage() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col pb-[calc(96px+var(--safe-b))] lg:pb-0">
-      <div className="room-ask slip settle mb-5 flex gap-2 px-5 pb-5 pt-6 sm:px-7">
-        <div className="min-w-0 flex-1">
-          <h1 className="display text-[34px] leading-tight sm:text-[42px]">Ask TwoFold</h1>
-          <button onClick={() => setHistory(true)} className="press mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-paper px-4 text-[14px] font-semibold text-ink-2">
-            <Icon name="history" size={17} /> History
-          </button>
-        </div>
-        <Doodle name="ask" size={78} className="doodle-in -mr-1 -mt-1 shrink-0" />
+      <div className="room-ask slip settle mb-5 flex items-center gap-3 py-4 pl-5 pr-3 sm:px-6 sm:py-5">
+        <Doodle name="ask" size={52} className="doodle-in -ml-1 shrink-0" />
+        <h1 className="t-title min-w-0 flex-1">Ask TwoFold</h1>
+        <button onClick={() => setHistory(true)} className="press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-paper px-4 text-[14px] font-semibold text-ink-2">
+          <Icon name="history" size={17} /> History
+        </button>
       </div>
 
       {msgs.length === 0 ? (

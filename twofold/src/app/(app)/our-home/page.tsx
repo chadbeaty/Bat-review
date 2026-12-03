@@ -5,7 +5,7 @@ import { PageTitle } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
 import { useHousehold } from "@/components/household";
 import { ShoppingRow, TaskRow, TaskSheet } from "@/components/items";
-import { Button, Empty, InkMark, Segmented, useToast } from "@/components/ui";
+import { Button, Empty, InkMark, Segmented, ScrollTabs, useToast } from "@/components/ui";
 import { Bills } from "@/components/bills";
 import { Info } from "@/components/info";
 import { Projects } from "@/components/projects";
@@ -75,8 +75,9 @@ function Tasks() {
             Details
           </Button>
         </form>
-        <div className="mb-4 overflow-x-auto no-scrollbar">
+        <div className="mb-4">
           <Segmented
+            full
             label="Show"
             value={filter}
             onChange={setFilter}
@@ -84,7 +85,7 @@ function Tasks() {
               { value: "all", label: "Open" },
               { value: "mine", label: me.display_name },
               ...(partner ? [{ value: "partner" as const, label: partner.display_name }] : []),
-              { value: "shared", label: "Either of us" },
+              { value: "shared", label: "Shared" },
               { value: "done", label: "Done" },
             ]}
           />
@@ -294,21 +295,14 @@ function OurHome() {
   const current = TABS.find((t) => t.key === tab)!;
   return (
     <div className="mx-auto max-w-5xl">
-      <PageTitle eyebrow="Our Home" title={current.title} tone="var(--color-walnut)" />
-      <div className="no-scrollbar -mx-4 mb-6 overflow-x-auto px-4">
-        <div className="flex min-w-max gap-6 border-b border-crease" role="tablist">
-          {TABS.map(({ key, label }) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => router.replace(key === "tasks" ? "/our-home" : `/our-home?tab=${key}`, { scroll: false })}
-              className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 text-[15px] transition-colors ${tab === key ? "border-sky font-semibold text-ink" : "border-transparent text-ink-3 hover:text-ink-2"}`}
-            >
-              {label} {counts[key] ? <span className="tabular text-ink-4">{counts[key]}</span> : null}
-            </button>
-          ))}
-        </div>
+      <PageTitle title={current.title} />
+      <div className="mb-5">
+        <ScrollTabs
+          label="Lists"
+          value={tab}
+          onChange={(key) => router.replace(key === "tasks" ? "/our-home" : `/our-home?tab=${key}`, { scroll: false })}
+          options={TABS.map(({ key, label }) => ({ value: key, label, count: counts[key] }))}
+        />
       </div>
       {tab === "shopping" ? <Shopping /> : tab === "upkeep" ? <Upkeep /> : tab === "projects" ? <Projects /> : tab === "bills" ? <Bills /> : tab === "info" ? <Info /> : <Tasks />}
     </div>

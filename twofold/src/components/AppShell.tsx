@@ -212,7 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between bg-linen px-4 sm:px-6 lg:px-10">
+          <header className="sticky top-0 z-30 flex h-[calc(var(--head-h)+var(--safe-t))] items-center justify-between border-b border-transparent bg-linen px-4 pt-[var(--safe-t)] sm:px-6 lg:px-10">
             <Link href="/home" className="press lg:invisible" aria-label="TwoFold, today">
               <Mark size={26} />
             </Link>
@@ -232,21 +232,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
           </header>
-          <main className="px-4 pb-[calc(var(--nav-h)+var(--safe-b)+32px)] pt-2 sm:px-6 lg:px-10 lg:pb-16 lg:pt-4">{children}</main>
+          <main className="px-4 pb-[calc(var(--nav-h)+var(--safe-b)+40px)] pt-1 sm:px-6 lg:px-10 lg:pb-16 lg:pt-4">{children}</main>
         </div>
       </div>
 
       {/* Phone tab bar: one-handed reach, Ask in the middle */}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-crease bg-paper pb-[var(--safe-b)] lg:hidden">
-        <ul className="mx-auto flex h-[var(--nav-h)] max-w-md items-stretch justify-around px-2">
+        <ul className="mx-auto flex h-[var(--nav-h)] max-w-md items-stretch justify-around px-1">
           {nav.map((n, idx) => {
             const on = active === n.href;
             if (n.center)
               return (
-                <li key={n.href} className="flex shrink-0 basis-[72px] justify-center">
-                  <Link href={n.href} aria-current={on ? "page" : undefined} className="press -mt-5 flex flex-col items-center gap-1 text-[12px] font-semibold" style={{ color: on ? "var(--color-fern)" : "var(--color-ink-3)" }}>
-                    <span className="grid h-[58px] w-[58px] place-items-center rounded-full bg-fern text-paper shadow-[0_8px_20px_-8px_rgba(61,95,76,0.7)] ring-4 ring-paper">
-                      <Icon name="spark" size={26} strokeWidth={1.9} />
+                <li key={n.href} className="flex shrink-0 basis-[68px] justify-center">
+                  <Link href={n.href} aria-current={on ? "page" : undefined} className="press -mt-3.5 flex flex-col items-center gap-1 text-[11.5px] font-semibold" style={{ color: on ? "var(--color-fern)" : "var(--color-ink-3)" }}>
+                    <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-fern text-paper shadow-[0_6px_16px_-8px_rgba(61,95,76,0.75)] ring-[3px] ring-paper">
+                      <Icon name="spark" size={24} strokeWidth={1.9} />
                     </span>
                     <span>{n.label}</span>
                   </Link>
@@ -254,9 +254,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             return (
               <li key={n.href} className="min-w-0 basis-0" style={{ flexGrow: idx < centerAt ? rightCount || 1 : leftCount || 1 }}>
-                <Link href={n.href} aria-current={on ? "page" : undefined} className={`room-${roomFor(n.href)} press flex h-full flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[12px] font-semibold`} style={{ color: on ? "var(--color-ink)" : "var(--color-ink-3)" }}>
+                <Link href={n.href} aria-current={on ? "page" : undefined} className={`room-${roomFor(n.href)} press flex h-full flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[11.5px] font-semibold`} style={{ color: on ? "var(--color-ink)" : "var(--color-ink-3)" }}>
                   <span className={`grid h-8 w-12 place-items-center rounded-full transition-colors duration-200 ${on ? "bg-[var(--room-wash)] text-[var(--room)]" : ""}`}>
-                    <Icon name={n.icon} size={24} strokeWidth={on ? 2.1 : 1.7} />
+                    <Icon name={n.icon} size={23} strokeWidth={on ? 2.1 : 1.7} />
                   </span>
                   <span>{n.label}</span>
                 </Link>
@@ -272,19 +272,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 const DOODLE: Record<Room, DoodleName> = { today: "sun", calendar: "calendar", kids: "kids", lists: "lists", us: "us", ask: "ask" };
 
 /**
-  Screen title: the slip the screen opens on. A sheet of the room's paper, taped up, with the room's doodle; one big
-  word or two, an optional short line, and at most one action.
+  Screen title: the slip the screen opens on. A sheet of the room's paper, taped up, with the room's doodle. Kept
+  compact (about a fifth of a phone screen) so the screen's real content starts above the fold: a title, at most two
+  short lines, and at most one action on the right.
 */
 export function PageTitle({ title, children, action, doodle }: { eyebrow?: string; title: React.ReactNode; children?: React.ReactNode; tone?: string; action?: React.ReactNode; doodle?: DoodleName }) {
   const room = roomFor(usePathname());
   return (
-    <div className={`room-${room} slip settle mb-6 flex gap-2 px-5 pb-5 pt-6 sm:px-7`} data-room={room}>
-      <div className="min-w-0 flex-1 self-center">
-        <h1 className="display text-[34px] font-normal sm:text-[42px]">{title}</h1>
-        {children ? <div className="mt-1.5 max-w-xl text-[15.5px] leading-snug text-ink-2">{children}</div> : null}
-        {action ? <div className="mt-3">{action}</div> : null}
+    <div className={`room-${room} slip settle mb-5 flex items-center gap-3 py-4 pl-5 pr-3 sm:px-6 sm:py-5`} data-room={room}>
+      <Doodle name={doodle ?? DOODLE[room]} size={52} className="doodle-in -ml-1 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <h1 className="t-title">{title}</h1>
+        {children ? <div className="mt-1 line-clamp-2 max-w-xl text-[14.5px] leading-snug text-ink-2">{children}</div> : null}
       </div>
-      <Doodle name={doodle ?? DOODLE[room]} size={78} className="doodle-in -mr-1 -mt-1 shrink-0 self-start" />
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }
