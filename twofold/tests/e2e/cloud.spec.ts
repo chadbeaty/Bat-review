@@ -120,7 +120,14 @@ test("cloud extras: the briefing, a calendar link, and a project photo in storag
 
   // A calendar link Apple/Google Calendar can subscribe to.
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Make a calendar link" }).click();
+  // One tap connects; on this (non-Apple) browser it opens Google Calendar's "add" page in a new tab.
+  const google = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Connect my calendar" }).click();
+  const tab = await google;
+  await expect.poll(() => tab.url()).toContain("calendar.google.com/calendar/render?cid=webcal");
+  await tab.close();
+  await expect(page.getByTestId("calendar-connected")).toBeVisible();
+  await page.getByText("Another calendar app?").click();
   const link = await page.getByTestId("calendar-link").inputValue();
   expect(link).toMatch(/\/api\/calendar\/[0-9a-f]{48}\.ics$/);
   const ics = await outsider.request.get(new URL(new URL(link).pathname, page.url()).toString());
@@ -128,8 +135,8 @@ test("cloud extras: the briefing, a calendar link, and a project photo in storag
   const body = await ics.text();
   expect(body).toContain("BEGIN:VCALENDAR");
   expect(body).toContain("SUMMARY:Book club");
-  await page.getByRole("button", { name: "Turn the link off" }).click();
-  await expect(page.getByRole("button", { name: "Make a calendar link" })).toBeVisible();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Connect my calendar" })).toBeVisible();
   const off = await (await outsider.request.get(new URL(new URL(link).pathname, page.url()).toString())).text();
   expect(off).not.toContain("Book club");
 

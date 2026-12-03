@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { dayInSentence } from "@/lib/dates";
 import { useHousehold } from "./household";
+import { Icon } from "./Icon";
 import { Button, useToast } from "./ui";
 
 /*
@@ -106,12 +107,36 @@ export function PushSetup() {
   );
 }
 
+type CalApp = "apple" | "google";
+
+/** iPhone, iPad and Mac open webcal: links straight in Apple Calendar; everything else gets Google Calendar first. */
+function deviceCalendar(): CalApp {
+  if (typeof navigator === "undefined") return "google";
+  return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? "apple" : "google";
+}
+
+const noSubscribe = () => () => {};
+
+const CAL_NAME: Record<CalApp, string> = { apple: "iPhone Calendar", google: "Google Calendar" };
+
+/** Google Calendar's own "add this calendar" page for a subscription link. */
+function googleAddUrl(feed: string): string {
+  return `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(feed.replace(/^https?:/, "webcal:"))}`;
+}
+
+/*
+  One button: "Connect my calendar". Each partner taps it on their own phone and Our Time shows up in their own
+  calendar app. Under the hood it's the same private read-only link as before (one per person, so connecting yours
+  never touches your partner's), made fresh on each tap and handed straight to the calendar app.
+*/
 export function CalendarLink() {
   const { mode, store, today } = useHousehold();
   const toast = useToast();
   const [active, setActive] = useState<{ created_at: string } | null | undefined>(undefined);
   const [link, setLink] = useState<string | null>(null);
+  const [opened, setOpened] = useState<CalApp | null>(null);
   const [busy, setBusy] = useState(false);
+  const device = useSyncExternalStore(noSubscribe, deviceCalendar, () => "google" as CalApp);
 
   useEffect(() => {
     if (mode !== "cloud") return;
@@ -120,57 +145,113 @@ export function CalendarLink() {
       .select("created_at")
       .eq("household_id", store.householdId)
       .is("revoked_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle()
       .then(({ data }) => setActive(data ?? null));
   }, [mode, store.householdId]);
 
-  if (mode === "demo") return <p className="py-3 text-[14px] text-ink-3">With an account you can see Our Time in Apple Calendar or Google Calendar through a private link.</p>;
+  if (mode === "demo") return <p className="py-3 text-[14px] text-ink-3">With an account, one tap puts Our Time in your iPhone or Google calendar.</p>;
 
-  async function create() {
+  const other: CalApp = device === "apple" ? "google" : "apple";
+
+  function send(app: CalApp, feed: string, tab: Window | null) {
+    if (app === "apple") {
+      tab?.close();
+      window.location.href = feed.replace(/^https?:/, "webcal:");
+    } else if (tab) {
+      tab.location.href = googleAddUrl(feed);
+    } else {
+      window.location.href = googleAddUrl(feed);
+    }
+    setOpened(app);
+  }
+
+  async function connect(app: CalApp) {
+    // Google opens in a new tab; open it now, while the tap still counts, so the browser doesn't block it.
+    const tab = app === "google" ? window.open("", "_blank") : null;
     setBusy(true);
     try {
       const token = await store.rpc<string>("create_calendar_feed", { hid: store.householdId });
-      setLink(`${window.location.origin}/api/calendar/${token}.ics`);
+      const feed = `${window.location.origin}/api/calendar/${token}.ics`;
+      setLink(feed);
       setActive({ created_at: new Date().toISOString() });
+      send(app, feed, tab);
     } catch {
-      toast({ text: "Couldn't make a calendar link right now.", tone: "error" });
+      tab?.close();
+      toast({ text: "Couldn't connect your calendar right now. Try again in a minute.", tone: "error" });
     } finally {
       setBusy(false);
     }
   }
-  async function revoke() {
+
+  async function disconnect() {
     setBusy(true);
     try {
       await store.rpc("revoke_calendar_feed", { hid: store.householdId });
       setLink(null);
+      setOpened(null);
       setActive(null);
-      toast({ text: "The calendar link no longer works.", tone: "ok" });
+      toast({ text: "Disconnected. TwoFold stops sending events to your calendar.", tone: "ok" });
     } finally {
       setBusy(false);
     }
   }
 
+  const connected = Boolean(active);
+
   return (
     <div className="space-y-3 py-3 text-[14px]">
-      <p className="text-ink-2">
-        See Our Time in Apple Calendar or Google Calendar. It&apos;s read-only and updates on its own (Google can take a few hours). Anyone with the link can read it, so keep it to yourself.
-      </p>
-      {link ? (
-        <div className="space-y-2">
-          <input readOnly className="field font-[inherit] text-[13px]" value={link} aria-label="Your private calendar link" onFocus={(e) => e.currentTarget.select()} data-testid="calendar-link" />
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" tone="ink" onClick={() => navigator.clipboard?.writeText(link).then(() => toast({ text: "Copied.", tone: "ok" }))}>Copy link</Button>
-            <a className="inline-flex h-9 items-center rounded-md border border-crease-2 px-3 text-[13px] font-medium" href={link.replace(/^https?:/, "webcal:")}>Open in Apple Calendar</a>
-          </div>
-          <p className="text-ink-3">Google Calendar: Other calendars → + → From URL, then paste the link. This is the only time the full link is shown.</p>
-        </div>
-      ) : active ? (
-        <p className="text-ink-3">A link is active, made {dayInSentence(active.created_at.slice(0, 10), today)}. Make a new one if you&apos;ve lost it; the old one stops working.</p>
+      {connected ? (
+        <p className="flex items-start gap-2 text-[15px] text-ink" data-testid="calendar-connected">
+          <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-fern text-paper" aria-hidden>
+            <Icon name="check" size={13} strokeWidth={3} />
+          </span>
+          <span>
+            Your calendar is connected
+            {active ? <span className="text-ink-3"> since {dayInSentence(active.created_at.slice(0, 10), today)}</span> : null}.
+          </span>
+        </p>
+      ) : (
+        <p className="text-ink-2">Put Our Time in the calendar on your phone. Do this on each of your phones; it only connects the person signed in.</p>
+      )}
+
+      {opened ? (
+        <p className="rounded-lg bg-fern-wash px-3 py-2 text-ink" role="status">
+          {opened === "apple" ? (
+            <>Tap <strong>Subscribe</strong> on the box that pops up. Nothing popped up? <a className="underline" href={link?.replace(/^https?:/, "webcal:")}>Tap here</a>.</>
+          ) : (
+            <>In the Google tab, tap <strong>Add</strong>. Events can take a few hours to show up in Google.</>
+          )}
+        </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" tone="line" busy={busy} onClick={create}>{active ? "Make a new link" : "Make a calendar link"}</Button>
-        {active ? <Button size="sm" tone="quiet" busy={busy} onClick={revoke}>Turn the link off</Button> : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {connected ? (
+          <>
+            <Button size="sm" tone="line" busy={busy} onClick={() => connect(device)}>Connect again</Button>
+            <Button size="sm" tone="quiet" busy={busy} onClick={disconnect}>Disconnect</Button>
+          </>
+        ) : (
+          <Button size="lg" tone="fern" icon="calendar" busy={busy} onClick={() => connect(device)}>Connect my calendar</Button>
+        )}
       </div>
+
+      <p className="text-ink-3">
+        {connected ? "Connect again if it stopped showing up. " : `Connects to ${CAL_NAME[device]}. `}
+        <button type="button" className="underline" onClick={() => connect(other)} disabled={busy}>Use {CAL_NAME[other]} instead</button>
+      </p>
+
+      {link ? (
+        <details className="text-ink-3">
+          <summary className="cursor-pointer">Another calendar app?</summary>
+          <div className="mt-2 space-y-2">
+            <input readOnly className="field font-[inherit] text-[13px]" value={link} aria-label="Your private calendar link" onFocus={(e) => e.currentTarget.select()} data-testid="calendar-link" />
+            <Button size="sm" tone="line" onClick={() => navigator.clipboard?.writeText(link).then(() => toast({ text: "Copied.", tone: "ok" }))}>Copy link</Button>
+            <p>Paste it wherever your calendar app says “subscribe” or “add by URL”. Keep it private: anyone with it can see Our Time.</p>
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }
