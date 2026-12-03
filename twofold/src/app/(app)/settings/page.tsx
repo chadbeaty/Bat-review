@@ -255,7 +255,7 @@ export default function SettingsPage() {
         ) : null}
       </Section>
 
-      <Section title="Calendar apps">
+      <Section title="Your calendar">
         <CalendarLink />
       </Section>
 
