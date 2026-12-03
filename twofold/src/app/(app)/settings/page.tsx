@@ -96,7 +96,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageTitle eyebrow="Settings" title="Your household" />
+      <PageTitle eyebrow="Settings" title="Your household" doodle="house" />
 
       <Section title="Household">
         <div className="py-3">

@@ -197,7 +197,7 @@ export function Label({ children, htmlFor, hint }: { children: React.ReactNode; 
 
 export function Segmented<T extends string>({ value, onChange, options, label, full = false }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string; full?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} className={`${full ? "flex w-full" : "inline-flex max-w-full"} gap-1 rounded-full bg-paper-2 p-1`}>
+    <div role="radiogroup" aria-label={label} className={`${full ? "flex w-full" : "inline-flex"} gap-1 rounded-full bg-paper-2 p-1`}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -205,7 +205,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, f
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`press h-10 min-w-0 truncate rounded-full px-4 text-[14.5px] font-semibold transition-all ${full ? "flex-1" : ""} ${value === o.value ? "bg-paper text-ink shadow-[0_1px_3px_rgba(60,45,25,0.14)]" : "text-ink-3 hover:text-ink-2"}`}
+          className={`press h-10 rounded-full px-4 text-[14.5px] font-semibold transition-all ${full ? "min-w-0 flex-1 truncate" : "shrink-0 whitespace-nowrap"} ${value === o.value ? "bg-paper text-ink shadow-[0_1px_3px_rgba(60,45,25,0.14)]" : "text-ink-3 hover:text-ink-2"}`}
         >
           {o.label}
         </button>
@@ -296,7 +296,7 @@ export function Check({ done, onToggle, label, ink = "var(--color-fern)", size =
     >
       <span
         className={`flex items-center justify-center rounded-full border-2 transition-colors duration-200 ${done ? "pop" : "group-hover:border-ink-4"}`}
-        style={{ width: size, height: size, borderColor: done ? ink : "var(--color-crease-2)", background: done ? ink : "var(--color-paper)" }}
+        style={{ width: size, height: size, borderColor: done ? ink : `color-mix(in srgb, ${ink} 38%, var(--color-crease-2))`, background: done ? ink : "var(--color-paper)" }}
       >
         {done ? (
           <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} className="tick" fill="none" stroke="var(--color-paper)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

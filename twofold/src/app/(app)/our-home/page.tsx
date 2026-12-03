@@ -185,7 +185,7 @@ function Shopping() {
           const n = snap.items.filter((i) => i.list_id === l.id && !i.purchased).length;
           const on = l.id === list?.id;
           return (
-            <button key={l.id} role="tab" aria-selected={on} onClick={() => setListId(l.id)} className={`shrink-0 rounded-full px-4 py-2 text-[14px] transition-colors ${on ? "bg-walnut text-paper" : "bg-paper text-ink-2 border border-crease hover:border-crease-2"}`}>
+            <button key={l.id} role="tab" aria-selected={on} onClick={() => setListId(l.id)} className={`shrink-0 rounded-full px-4 py-2 text-[14px] transition-colors ${on ? "bg-sky text-paper" : "bg-paper text-ink-2 border border-crease hover:border-crease-2"}`}>
               {l.name}
               {n ? <span className={`ml-1.5 tabular ${on ? "text-paper/75" : "text-ink-4"}`}>{n}</span> : null}
             </button>
@@ -303,7 +303,7 @@ function OurHome() {
               role="tab"
               aria-selected={tab === key}
               onClick={() => router.replace(key === "tasks" ? "/our-home" : `/our-home?tab=${key}`, { scroll: false })}
-              className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 text-[15px] transition-colors ${tab === key ? "border-walnut text-ink" : "border-transparent text-ink-3 hover:text-ink-2"}`}
+              className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 text-[15px] transition-colors ${tab === key ? "border-sky font-semibold text-ink" : "border-transparent text-ink-3 hover:text-ink-2"}`}
             >
               {label} {counts[key] ? <span className="tabular text-ink-4">{counts[key]}</span> : null}
             </button>

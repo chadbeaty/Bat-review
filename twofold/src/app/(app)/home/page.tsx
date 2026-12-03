@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { AskBox } from "@/components/Ask";
 import { ReviewSheet, useBrain } from "@/components/Brain";
 import { DailyBrief } from "@/components/BriefText";
+import { Doodle } from "@/components/Doodle";
 import { Icon, type IconName } from "@/components/Icon";
 import { useHousehold } from "@/components/household";
 import { ReminderSheet, TaskSheet } from "@/components/items";
@@ -99,17 +100,17 @@ function DoneLine({ task }: { task: Task }) {
   );
 }
 
-function Door({ icon, label, onClick, href, badge }: { icon: IconName; label: string; onClick?: () => void; href?: string; badge?: number }) {
+function Door({ icon, label, onClick, href, badge, room }: { icon: IconName; label: string; onClick?: () => void; href?: string; badge?: number; room: string }) {
   const inner = (
     <>
-      <span className="relative grid h-[60px] w-[60px] place-items-center rounded-full border border-crease bg-paper text-ink shadow-[var(--shadow-card)]">
-        <Icon name={icon} size={24} strokeWidth={1.8} />
-        {badge ? <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-fern px-1.5 text-[12px] font-bold text-paper tabular">{badge}</span> : null}
+      <span className="relative grid h-[62px] w-[62px] place-items-center rounded-[22px] bg-[var(--room-wash)] text-[var(--room)]">
+        <Icon name={icon} size={25} strokeWidth={2} />
+        {badge ? <span className="absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-[var(--room)] px-1.5 text-[12px] font-bold text-paper ring-2 ring-linen tabular">{badge}</span> : null}
       </span>
       <span className="text-[13.5px] font-semibold text-ink-2">{label}</span>
     </>
   );
-  const cls = "press flex flex-col items-center gap-2";
+  const cls = `room-${room} press flex flex-col items-center gap-2`;
   return href ? (
     <Link href={href} className={cls}>
       {inner}
@@ -173,10 +174,11 @@ function AddSheet({ onClose, onPick }: { onClose: () => void; onPick: (k: Exclud
 function NextCard({ item }: { item: BriefItem }) {
   const date = item.date!;
   const month = new Date(`${date}T12:00:00Z`).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-  const tone = item.reminder?.kind === "birthday" || item.reminder?.kind === "anniversary" ? "bg-rose-wash text-rose" : item.upkeep || item.task ? "bg-walnut-wash text-walnut" : "bg-slate-wash text-slate";
+  const k = item.reminder?.kind;
+  const room = k === "birthday" || k === "anniversary" ? "us" : k === "school" || k === "activity" ? "kids" : item.upkeep || item.task ? "lists" : k === "bill" || k === "renewal" || k === "deadline" ? "today" : "calendar";
   return (
-    <li className="card w-[184px] shrink-0 snap-start px-4 py-3.5" data-testid="next-card">
-      <span className={`inline-flex h-12 w-12 flex-col items-center justify-center rounded-[14px] ${tone}`} aria-hidden>
+    <li className={`room-${room} w-[184px] shrink-0 snap-start rounded-[22px] bg-[var(--room-wash)] px-4 py-3.5`} data-testid="next-card">
+      <span className="inline-flex h-12 w-12 flex-col items-center justify-center rounded-[14px] bg-paper text-[var(--room)]" aria-hidden>
         <span className="text-[10.5px] font-bold uppercase leading-none tracking-wide">{month}</span>
         <span className="text-[19px] font-bold leading-tight tabular">{Number(date.slice(8))}</span>
       </span>
@@ -208,12 +210,17 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <section className="settle mb-6">
-        <p className="text-[14.5px] font-semibold text-ink-3">{formatLongDate(today)}</p>
-        <h1 className="display mt-1 text-[36px] leading-[1.08] sm:text-[44px]">
-          {brief.greeting}, {first}
-          {brief.greeting === "Still up" ? "?" : ""}
-        </h1>
+      <section className="room-today slip settle mb-7 px-5 pb-5 pt-6 sm:px-7">
+        <div className="flex gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[14.5px] font-semibold text-[var(--room)]">{formatLongDate(today)}</p>
+            <h1 className="display mt-1 text-[36px] leading-[1.08] sm:text-[44px]">
+              {brief.greeting}, <span className="scribble-room">{first}</span>
+              {brief.greeting === "Still up" ? "?" : ""}
+            </h1>
+          </div>
+          <Doodle name={hour >= 5 && hour < 18 ? "sun" : "moon"} size={80} className="doodle-in -mr-1 -mt-2 shrink-0" />
+        </div>
         <DailyBrief compact />
       </section>
 
@@ -258,10 +265,10 @@ export default function HomePage() {
       </section>
 
       <nav className="settle mb-8 grid grid-cols-4 gap-2" aria-label="Quick actions">
-        <Door icon="plus" label="Add" onClick={() => setAdding(true)} />
-        <Door icon="cart" label="Shopping" href="/our-home?tab=shopping" badge={brief.openShopping} />
-        <Door icon="calendar" label="Calendar" href="/our-time" />
-        <Door icon="spark" label="Ask" href="/brain" />
+        <Door room="today" icon="plus" label="Add" onClick={() => setAdding(true)} />
+        <Door room="lists" icon="cart" label="Shopping" href="/our-home?tab=shopping" badge={brief.openShopping} />
+        <Door room="calendar" icon="calendar" label="Calendar" href="/our-time" />
+        <Door room="us" icon="spark" label="Ask" href="/brain" />
       </nav>
 
       {brief.upcoming.length ? (

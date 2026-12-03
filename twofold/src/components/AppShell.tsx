@@ -6,6 +6,7 @@ import { formatTime, upcomingOccurrence } from "@/lib/dates";
 import { DEMO_MAYA, DEMO_THEO } from "@/lib/data/demo";
 import { setDemoUser } from "@/lib/data/local";
 import { Mark, Wordmark } from "./Brand";
+import { Doodle, type DoodleName } from "./Doodle";
 import { Icon, type IconName } from "./Icon";
 import { useHousehold, type Sync } from "./household";
 import { PairMark, Sheet, useToast } from "./ui";
@@ -22,6 +23,19 @@ export const NAV: NavItem[] = [
 ];
 export function navFor(hasKids: boolean): NavItem[] {
   return hasKids ? NAV : NAV.filter((n) => n.href !== "/kids");
+}
+
+/* Each place is its own colour of paper on the fridge door (see globals.css › Rooms). */
+export type Room = "today" | "calendar" | "kids" | "lists" | "us" | "ask";
+const ROOMS: [string, Room][] = [
+  ["/home", "today"],
+  ["/our-time", "calendar"],
+  ["/kids", "kids"],
+  ["/our-home", "lists"],
+  ["/us", "us"],
+];
+export function roomFor(path: string | null | undefined): Room {
+  return ROOMS.find(([href]) => path?.startsWith(href))?.[1] ?? "ask";
 }
 
 function SyncDot({ sync, pending }: { sync: Sync; pending: number }) {
@@ -181,9 +195,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={n.href}
                   href={n.href}
                   aria-current={on ? "page" : undefined}
-                  className={`press flex items-center gap-3 rounded-full px-4 py-3 text-[16px] font-semibold transition-colors ${on ? "bg-paper text-ink shadow-[var(--shadow-card)]" : "text-ink-3 hover:bg-paper/70 hover:text-ink-2"}`}
+                  className={`room-${roomFor(n.href)} press flex items-center gap-3 rounded-full px-4 py-3 text-[16px] font-semibold transition-colors ${on ? "bg-[var(--room-wash)] text-ink" : "text-ink-3 hover:bg-paper/70 hover:text-ink-2"}`}
                 >
-                  <span className={on ? "text-fern" : ""}>
+                  <span className={on ? "text-[var(--room)]" : ""}>
                     <Icon name={n.icon} size={22} strokeWidth={on ? 2 : 1.7} />
                   </span>
                   {n.label}
@@ -198,7 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between bg-linen/85 px-4 backdrop-blur-xl sm:px-6 lg:px-10">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between bg-linen px-4 sm:px-6 lg:px-10">
             <Link href="/home" className="press lg:invisible" aria-label="TwoFold, today">
               <Mark size={26} />
             </Link>
@@ -223,7 +237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Phone tab bar: one-handed reach, Ask in the middle */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-crease/80 bg-paper/90 pb-[var(--safe-b)] backdrop-blur-xl lg:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-crease bg-paper pb-[var(--safe-b)] lg:hidden">
         <ul className="mx-auto flex h-[var(--nav-h)] max-w-md items-stretch justify-around px-2">
           {nav.map((n, idx) => {
             const on = active === n.href;
@@ -240,8 +254,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             return (
               <li key={n.href} className="min-w-0 basis-0" style={{ flexGrow: idx < centerAt ? rightCount || 1 : leftCount || 1 }}>
-                <Link href={n.href} aria-current={on ? "page" : undefined} className="press flex h-full flex-col items-center justify-center gap-1 whitespace-nowrap text-[12px] font-semibold" style={{ color: on ? "var(--color-ink)" : "var(--color-ink-4)" }}>
-                  <Icon name={n.icon} size={25} strokeWidth={on ? 2.1 : 1.7} className={on ? "text-fern" : ""} />
+                <Link href={n.href} aria-current={on ? "page" : undefined} className={`room-${roomFor(n.href)} press flex h-full flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[12px] font-semibold`} style={{ color: on ? "var(--color-ink)" : "var(--color-ink-3)" }}>
+                  <span className={`grid h-8 w-12 place-items-center rounded-full transition-colors duration-200 ${on ? "bg-[var(--room-wash)] text-[var(--room)]" : ""}`}>
+                    <Icon name={n.icon} size={24} strokeWidth={on ? 2.1 : 1.7} />
+                  </span>
                   <span>{n.label}</span>
                 </Link>
               </li>
@@ -253,15 +269,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Screen title: one big word or two, an optional short line, and at most one action on the right. */
-export function PageTitle({ title, children, action }: { eyebrow?: string; title: React.ReactNode; children?: React.ReactNode; tone?: string; action?: React.ReactNode }) {
+const DOODLE: Record<Room, DoodleName> = { today: "sun", calendar: "calendar", kids: "kids", lists: "lists", us: "us", ask: "ask" };
+
+/**
+  Screen title: the slip the screen opens on. A sheet of the room's paper, taped up, with the room's doodle; one big
+  word or two, an optional short line, and at most one action.
+*/
+export function PageTitle({ title, children, action, doodle }: { eyebrow?: string; title: React.ReactNode; children?: React.ReactNode; tone?: string; action?: React.ReactNode; doodle?: DoodleName }) {
+  const room = roomFor(usePathname());
   return (
-    <div className="settle mb-6 flex items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="display text-[36px] font-normal sm:text-[42px]">{title}</h1>
-        {children ? <div className="mt-1 max-w-xl text-[15.5px] text-ink-3">{children}</div> : null}
+    <div className={`room-${room} slip settle mb-6 flex gap-2 px-5 pb-5 pt-6 sm:px-7`} data-room={room}>
+      <div className="min-w-0 flex-1 self-center">
+        <h1 className="display text-[34px] font-normal sm:text-[42px]">{title}</h1>
+        {children ? <div className="mt-1.5 max-w-xl text-[15.5px] leading-snug text-ink-2">{children}</div> : null}
+        {action ? <div className="mt-3">{action}</div> : null}
       </div>
-      {action ? <div className="shrink-0 pb-1">{action}</div> : null}
+      <Doodle name={doodle ?? DOODLE[room]} size={78} className="doodle-in -mr-1 -mt-1 shrink-0 self-start" />
     </div>
   );
 }

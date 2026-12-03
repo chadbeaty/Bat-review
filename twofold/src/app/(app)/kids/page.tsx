@@ -93,7 +93,7 @@ export default function KidsPage() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setWho(k.id ? k.name : "")}
-                className={`press h-11 shrink-0 rounded-full border px-4 text-[15px] font-medium ${on ? "border-fern bg-fern text-paper" : "border-crease-2 bg-paper text-ink-2"}`}
+                className={`press h-11 shrink-0 rounded-full border px-4 text-[15px] font-medium ${on ? "border-coral bg-coral text-paper" : "border-crease-2 bg-paper text-ink-2"}`}
               >
                 {k.name}
               </button>
@@ -104,13 +104,13 @@ export default function KidsPage() {
 
       <div className="mb-7 grid grid-cols-2 gap-3">
         <button onClick={() => setAdding("activity")} className="card press flex items-center gap-3 px-4 py-3.5 text-left">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-fern-wash text-fern">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-coral-wash text-coral">
             <Icon name="calendar" size={20} />
           </span>
           <span className="text-[15.5px] font-semibold leading-tight text-ink">Add an activity</span>
         </button>
         <button onClick={() => setAdding("todo")} className="card press flex items-center gap-3 px-4 py-3.5 text-left">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-walnut-wash text-walnut">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-butter-wash text-butter">
             <Icon name="check" size={20} />
           </span>
           <span className="text-[15.5px] font-semibold leading-tight text-ink">Add a to-do</span>

@@ -458,18 +458,18 @@ function ShoppingSheet({ item, onClose }: { item: ShoppingItem; onClose: () => v
 
 /* ── Reminders ───────────────────────────────────────────────────────────────────────────────── */
 
-/* The date tile is the only color an event gets: soft and sparing. */
+/* The date tile takes the colour of the paper it belongs on: kids coral, birthdays rose, money butter, plans sage. */
 const KIND_TILE: Record<Reminder["kind"], string> = {
   general: "bg-paper-2 text-ink-2",
   birthday: "bg-rose-wash text-rose",
   anniversary: "bg-rose-wash text-rose",
-  appointment: "bg-slate-wash text-slate",
-  bill: "bg-ochre-wash text-ochre",
-  deadline: "bg-ochre-wash text-ochre",
+  appointment: "bg-sky-wash text-sky",
+  bill: "bg-butter-wash text-butter",
+  deadline: "bg-butter-wash text-butter",
   event: "bg-fern-wash text-fern",
-  renewal: "bg-ochre-wash text-ochre",
-  school: "bg-slate-wash text-slate",
-  activity: "bg-fern-wash text-fern",
+  renewal: "bg-butter-wash text-butter",
+  school: "bg-coral-wash text-coral",
+  activity: "bg-coral-wash text-coral",
 };
 export const KIND_LABEL: Record<Reminder["kind"], string> = { general: "Reminder", birthday: "Birthday", anniversary: "Anniversary", appointment: "Appointment", bill: "Bill", deadline: "Deadline", event: "Event", renewal: "Renewal", school: "School", activity: "Activity" };
 

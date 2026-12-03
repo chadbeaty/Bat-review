@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 /*
-  TwoFold design tokens. Concept: "the note on the counter, made calm" — a warm ivory home screen you can read in three
-  seconds. Ivory paper, charcoal ink, one sage-forest accent; each partner keeps their own ink (sage, clay). The fold
-  survives as a quiet signature: the folded-corner "Today" card and the folded-square mark on the Ask button.
+  TwoFold design tokens. Concept: "the fridge door, kept tidy". A young family's real command centre is the fridge:
+  the week's schedule, the preschool art, a coloured note for every job, all held up with tape and magnets. Each part
+  of TwoFold is its own colour of paper on warm cream (Today butter, Calendar sage, Kids coral, Lists cornflower, Us
+  rose), every screen opens on a taped-up slip with a doodle drawn like a kid drew it, and the ink is warm brown-black,
+  never grey. Each partner keeps their own ink (sage, clay). The fold survives on the Today card.
   Type: Figtree (round, very legible at phone sizes) for everything you read and tap; Newsreader, sparingly, for the
   greeting and screen titles.
 */
@@ -12,25 +14,38 @@
   --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
   --font-sans: var(--font-figtree), ui-sans-serif, sans-serif;
 
-  --color-linen: #f7f3ec;
-  --color-paper: #fffdf9;
-  --color-paper-2: #f2ede4;
-  --color-crease: #ebe4d8;
-  --color-crease-2: #dcd2c2;
-  --color-ink: #262724;
-  --color-ink-2: #4f504a;
-  --color-ink-3: #807e75;
-  --color-ink-4: #aaa69b;
+  --color-linen: #faf2e6;
+  --color-paper: #fffbf4;
+  --color-paper-2: #f6ecdd;
+  --color-crease: #efe3d1;
+  --color-crease-2: #e2d1ba;
+  --color-ink: #2b241f;
+  --color-ink-2: #574a40;
+  --color-ink-3: #8a7a6b;
+  --color-ink-4: #b5a593;
+
+  /* The rooms: each screen's paper (wash), its doodle colour (mid) and its ink (deep). */
+  --color-butter: #b5761a;
+  --color-butter-mid: #f3c55a;
+  --color-butter-wash: #fcefc9;
+  --color-sage-mid: #a9c4a5;
+  --color-coral: #c0533c;
+  --color-coral-mid: #f2a089;
+  --color-coral-wash: #fbe1d6;
+  --color-sky: #3c6690;
+  --color-sky-mid: #a8c4e0;
+  --color-sky-wash: #e1ebf5;
+  --color-rose-mid: #e8a5ae;
 
   --color-fern: #3d5f4c;
   --color-fern-2: #7d9a87;
-  --color-fern-wash: #e5ece3;
+  --color-fern-wash: #e1ecdc;
   --color-walnut: #8a6750;
   --color-walnut-wash: #f2e8dd;
   --color-slate: #586873;
   --color-slate-wash: #e7eaea;
-  --color-rose: #9a5b60;
-  --color-rose-wash: #f4e6e3;
+  --color-rose: #a34a5a;
+  --color-rose-wash: #f8e0e2;
   --color-ochre: #a3772b;
   --color-ochre-wash: #f6ecd8;
   --color-alert: #a2493a;
@@ -42,7 +57,7 @@
   --radius-lg: 20px;
   --radius-xl: 28px;
 
-  --shadow-card: 0 1px 2px rgba(70, 55, 30, 0.04), 0 6px 20px -12px rgba(70, 55, 30, 0.16);
+  --shadow-card: 0 1.5px 0 var(--color-crease-2);
   --shadow-lift: 0 2px 4px rgba(70, 55, 30, 0.05), 0 16px 36px -18px rgba(60, 45, 25, 0.3);
   --shadow-sheet: 0 -20px 60px -20px rgba(35, 36, 31, 0.3);
 
@@ -62,7 +77,9 @@ html {
 }
 
 body {
-  background: var(--color-linen);
+  background-color: var(--color-linen);
+  /* A faint paper tooth, so the cream reads as paper rather than a flat screen colour. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -88,8 +105,97 @@ textarea {
   border-radius: 6px;
 }
 
-/* Kept for older markup: no texture now, the ivory carries it. */
+/* Kept for older markup: the body carries the paper tooth now. */
 .grain {
+}
+
+/* Rooms: set --room (ink), --room-mid (doodle) and --room-wash (paper) for everything inside. */
+.room-today {
+  --room: var(--color-butter);
+  --room-mid: var(--color-butter-mid);
+  --room-wash: var(--color-butter-wash);
+}
+.room-calendar {
+  --room: var(--color-fern);
+  --room-mid: var(--color-sage-mid);
+  --room-wash: var(--color-fern-wash);
+}
+.room-kids {
+  --room: var(--color-coral);
+  --room-mid: var(--color-coral-mid);
+  --room-wash: var(--color-coral-wash);
+}
+.room-lists {
+  --room: var(--color-sky);
+  --room-mid: var(--color-sky-mid);
+  --room-wash: var(--color-sky-wash);
+}
+.room-us {
+  --room: var(--color-rose);
+  --room-mid: var(--color-rose-mid);
+  --room-wash: var(--color-rose-wash);
+}
+.room-ask {
+  --room: var(--color-walnut);
+  --room-mid: #d9b99a;
+  --room-wash: var(--color-walnut-wash);
+}
+
+/* The slip each screen opens on: a sheet of the room's paper, taped to the door. */
+.slip {
+  position: relative;
+  background: var(--room-wash);
+  border-radius: 26px 26px 26px 8px;
+}
+.slip::before {
+  /* the tape */
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 26px;
+  width: 64px;
+  height: 20px;
+  transform: rotate(-4deg);
+  background: color-mix(in srgb, var(--room-mid) 55%, rgba(255, 252, 245, 0.7));
+  opacity: 0.9;
+  clip-path: polygon(3% 0, 97% 4%, 100% 30%, 96% 55%, 100% 80%, 97% 100%, 4% 96%, 0 70%, 4% 45%, 0 18%);
+}
+
+/* A hand-drawn underline in the room's colour, for the word that matters (a name). */
+.scribble-room {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  white-space: nowrap;
+}
+.scribble-room::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.06em;
+  height: 0.3em;
+  background: var(--room-mid);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c18-4 36-5 56-3s40 1 60-3' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c18-4 36-5 56-3s40 1 60-3' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  z-index: -1;
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.doodle-in {
+  animation: settle 0.5s var(--ease-spring) 0.1s backwards;
+}
+.doodle-sway {
+  transform-origin: 50% 90%;
+  animation: wiggle 5s ease-in-out infinite;
 }
 
 /* A soft divider. */
@@ -102,7 +208,7 @@ textarea {
   background: var(--color-crease);
 }
 
-/* The one card. Paper on ivory, a hairline and the faintest lift. */
+/* The one card. A sheet of paper resting on the cream: a hairline and a crisp bottom edge, no blur. */
 .sheet,
 .card {
   background: var(--color-paper);

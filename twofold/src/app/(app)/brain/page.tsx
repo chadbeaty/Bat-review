@@ -11,6 +11,7 @@ import { answer, type AskAnswer } from "@/lib/ask";
 import { DESTINATION_LABEL, TYPE_LABEL, US_KINDS } from "@/lib/ai/route";
 import type { ItemType } from "@/lib/ai/schema";
 import { formatDay } from "@/lib/dates";
+import { Doodle } from "@/components/Doodle";
 
 /*
   Ask TwoFold: a friendly conversation, not a chatbot. Questions are answered with cards from your own household;
@@ -18,6 +19,7 @@ import { formatDay } from "@/lib/dates";
   The full record of what was captured and who did what lives under History.
 */
 
+const PROMPT_ROOMS = ["today", "calendar", "lists", "us", "kids"];
 const PROMPTS = ["What should we do this weekend?", "What's coming up this week?", "Help me organize our errands", "Find us a date night idea", "Add milk and eggs to the shopping list"];
 
 type Msg =
@@ -117,21 +119,26 @@ function AskPage() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col pb-[calc(96px+var(--safe-b))] lg:pb-0">
-      <div className="mb-5 flex items-center justify-between">
-        <h1 className="display text-[36px] leading-tight sm:text-[42px]">Ask TwoFold</h1>
-        <button onClick={() => setHistory(true)} className="press inline-flex h-11 items-center gap-1.5 rounded-full border border-crease-2 bg-paper px-4 text-[14px] font-semibold text-ink-2">
-          <Icon name="history" size={17} /> History
-        </button>
+      <div className="room-ask slip settle mb-5 flex gap-2 px-5 pb-5 pt-6 sm:px-7">
+        <div className="min-w-0 flex-1">
+          <h1 className="display text-[34px] leading-tight sm:text-[42px]">Ask TwoFold</h1>
+          <button onClick={() => setHistory(true)} className="press mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-paper px-4 text-[14px] font-semibold text-ink-2">
+            <Icon name="history" size={17} /> History
+          </button>
+        </div>
+        <Doodle name="ask" size={78} className="doodle-in -mr-1 -mt-1 shrink-0" />
       </div>
 
       {msgs.length === 0 ? (
         <section className="settle">
           <p className="text-[18px] leading-relaxed text-ink-2">Hi {first}. Ask about your week, or just tell me what needs doing and I&apos;ll put it in the right place.</p>
           <ul className="mt-5 space-y-2.5" aria-label="Try asking">
-            {PROMPTS.map((p) => (
-              <li key={p}>
+            {PROMPTS.map((p, i) => (
+              <li key={p} className={`room-${PROMPT_ROOMS[i % PROMPT_ROOMS.length]}`}>
                 <button onClick={() => void ask(p)} disabled={brain.busy} className="card press flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-ink">
-                  <Icon name="spark" size={17} className="shrink-0 text-fern" />
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--room-wash)] text-[var(--room)]">
+                    <Icon name="spark" size={16} />
+                  </span>
                   <span className="flex-1">{p}</span>
                   <Icon name="chevron" size={18} className="text-ink-4" />
                 </button>
