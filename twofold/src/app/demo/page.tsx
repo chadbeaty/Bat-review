@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { setMode } from "@/components/household";
 import { PaperPage } from "@/components/PaperPage";
 import { Button, INK } from "@/components/ui";
@@ -24,6 +25,18 @@ export default function DemoPage() {
     setMode("demo");
     router.push("/home");
   }
+
+  // A shareable link straight into the demo: /demo?as=maya (or theo), optionally &next=/our-home?tab=bills.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const as = q.get("as")?.toLowerCase();
+    const id = as === "maya" ? DEMO_MAYA : as === "theo" ? DEMO_THEO : null;
+    if (!id) return;
+    const next = q.get("next");
+    setDemoUser(id);
+    setMode("demo");
+    router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/home");
+  }, [router]);
 
   return (
     <PaperPage
