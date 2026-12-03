@@ -54,7 +54,7 @@ export function UpkeepRow({ m, compact = false }: { m: Maintenance; compact?: bo
   );
 }
 
-function MarkDoneSheet({ m, onClose }: { m: Maintenance; onClose: () => void }) {
+export function MarkDoneSheet({ m, onClose }: { m: Maintenance; onClose: () => void }) {
   const { today, me, update, insert } = useHousehold();
   const toast = useToast();
   const [on, setOn] = useState(today);

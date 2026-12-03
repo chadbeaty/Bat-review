@@ -25,10 +25,20 @@ const EXAMPLES = [
   "I want to plan a date night next weekend",
 ];
 
+const ALREADY = " (already on the list)";
+function filedText(verb: string, titles: string[]): string {
+  if (titles.length === 1 && titles[0].endsWith(ALREADY)) return `${titles[0].slice(0, -ALREADY.length)} is already on the list.`;
+  return `${verb} ${titles.length === 1 ? `“${titles[0]}”` : `${titles.length} things`}.`;
+}
+
 type Draft = { action: AiAction; item: CaptureItem; include: boolean };
 
-export function useBrain() {
+export function useBrain(opts: { onFiled?: (entryId: string, titles: string[]) => void; onDismissed?: () => void; onNothing?: () => void } = {}) {
   const h = useHousehold();
+  const hooks = useRef(opts);
+  useEffect(() => {
+    hooks.current = opts;
+  });
   const { snap, me, partner, mode, insert, update, today } = h;
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -89,6 +99,7 @@ export function useBrain() {
 
       if (!drafts.length) {
         update("brain_entries", entry, { status: "dismissed" });
+        hooks.current.onNothing?.();
         toast({ text: "TwoFold kept your note but couldn't find anything to file. Try saying it another way.", tone: "ok" });
         setBusy(false);
         return true;
@@ -98,7 +109,8 @@ export function useBrain() {
       const lowRisk = drafts.filter((d) => d.action.risk === "low");
       if (auto && lowRisk.length === drafts.length) {
         const applied = applyDrafts(entry, drafts);
-        toast({ text: `Filed ${applied.length === 1 ? `“${applied[0]}”` : `${applied.length} things`}.`, tone: "ok", action: { label: "Undo", run: () => undoEntry(entry.id) } });
+        hooks.current.onFiled?.(entry.id, applied);
+        toast({ text: filedText("Filed", applied), tone: "ok", action: { label: "Undo", run: () => undoEntry(entry.id) } });
       } else {
         setReview({ entry, drafts: auto ? drafts.map((d) => ({ ...d, include: true })) : drafts, summary: result.summary, note });
       }
@@ -125,7 +137,7 @@ export function useBrain() {
         const same = snap.items.find((i) => !i.purchased && i.list_id === r.list_id && i.name.trim().toLowerCase() === (r.name ?? "").trim().toLowerCase());
         if (same) {
           update("ai_actions", d.action, { status: "applied", target_id: null, destination: dest, decided_by: me.user_id, decided_at: now, proposal: d.item });
-          titles.push(`${d.item.title} (already on the list)`);
+          titles.push(`${d.item.title}${ALREADY}`);
           continue;
         }
       }
@@ -163,6 +175,7 @@ export function useBrain() {
         const now = new Date().toISOString();
         for (const d of review.drafts) update("ai_actions", d.action, { status: "dismissed", decided_by: me.user_id, decided_at: now });
         update("brain_entries", review.entry, { status: "dismissed" });
+        hooks.current.onDismissed?.();
       }
       setReview(null);
     },
@@ -171,7 +184,9 @@ export function useBrain() {
       const titles = applyDrafts(review.entry, drafts);
       const id = review.entry.id;
       setReview(null);
-      if (titles.length) toast({ text: `Added ${titles.length === 1 ? `“${titles[0]}”` : `${titles.length} things`}.`, tone: "ok", action: { label: "Undo", run: () => undoEntry(id) } });
+      if (titles.length) hooks.current.onFiled?.(id, titles);
+      else hooks.current.onDismissed?.();
+      if (titles.length) toast({ text: filedText("Added", titles), tone: "ok", action: { label: "Undo", run: () => undoEntry(id) } });
     },
     undoEntry,
   };

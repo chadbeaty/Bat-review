@@ -25,7 +25,7 @@ export const IDEAS: Idea[] = [
 /** Pick an illustration for any idea or event title. */
 export function artFor(title: string): ArtKind {
   const t = title.toLowerCase();
-  if (/dinner|restaurant|brunch|lunch|eat|wine|tapas|sushi|pizza/.test(t)) return "dinner";
+  if (/dinner|restaurant|brunch|lunch|eat|wine|tapas|sushi|pizza|ramen|noodle|taco|thai|bistro|steak/.test(t)) return "dinner";
   if (/coffee|cafe|café|tea|bakery|walk/.test(t)) return "coffee";
   if (/movie|film|cinema|show|theater|theatre|netflix/.test(t)) return "movie";
   if (/music|concert|jazz|band|dance|karaoke/.test(t)) return "music";

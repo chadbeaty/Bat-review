@@ -276,8 +276,8 @@ function describeBase(r: Recurrence): string {
 }
 
 export function greetingFor(hour: number): string {
-  if (hour < 5) return "Still up, you two?";
-  if (hour < 12) return "Good morning, you two.";
-  if (hour < 17) return "Good afternoon, you two.";
-  return "Good evening, you two.";
+  if (hour < 5) return "Still up";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
 }

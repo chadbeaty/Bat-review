@@ -155,8 +155,8 @@ test("planning the week: give a job an owner and put a date night on a free even
 
 test("the Brain files upkeep into Our Home", async ({ page }) => {
   await enterAs(page, "Maya");
-  await page.getByLabel(/Tell TwoFold what/).fill("The dryer vent needs cleaning");
-  await page.getByRole("button", { name: "Sort it" }).click();
+  await page.getByLabel("Anything on your mind?").fill("The dryer vent needs cleaning");
+  await page.getByRole("button", { name: "Send" }).click();
   const confirm = page.getByTestId("confirm-capture");
   await expect(confirm).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText("Upkeep");

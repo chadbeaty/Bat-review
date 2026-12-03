@@ -20,8 +20,8 @@ test.beforeEach(async ({ page }) => {
 
 test("the Brain sorts a brain dump and files it after review", async ({ page }) => {
   await enterAs(page, "Maya");
-  await page.getByLabel(/Tell TwoFold what/).fill("We need oat milk and coffee, Theo needs to call about the water heater, and Iris has a dentist appointment Thursday at 3");
-  await page.getByRole("button", { name: "Sort it" }).click();
+  await page.getByLabel("Anything on your mind?").fill("We need oat milk and coffee, Theo needs to call about the water heater, and Iris has a dentist appointment Thursday at 3");
+  await page.getByRole("button", { name: "Send" }).click();
   const confirm = page.getByTestId("confirm-capture");
   await expect(confirm).toBeVisible();
   const sheet = page.getByRole("dialog");
@@ -40,6 +40,7 @@ test("the Brain sorts a brain dump and files it after review", async ({ page }) 
 
   // History keeps the original words, and Undo removes what was filed.
   await page.goto("/brain");
+  await page.getByRole("button", { name: "History" }).click();
   const history = page.getByTestId("brain-history");
   await expect(history.getByText(/oat milk and coffee/)).toBeVisible();
 });
@@ -95,4 +96,40 @@ test("two tabs as two partners stay in sync live", async ({ context }) => {
   await maya.getByLabel("Add a task").fill("Book the babysitter for Saturday");
   await maya.getByLabel("Add a task").press("Enter");
   await expect(theo.getByTestId("task-row").filter({ hasText: "Book the babysitter" })).toBeVisible();
+});
+
+test("Today: check things off with undo, add from the Add sheet, and ask a question", async ({ page }) => {
+  await enterAs(page, "Maya");
+  await expect(page.getByRole("heading", { name: "Today, together" })).toBeVisible();
+  const item = page.getByTestId("today-item").first();
+  const title = (await item.getByRole("checkbox").getAttribute("aria-label"))!.replace(/^Done: /, "");
+  await item.getByRole("checkbox").click();
+  await expect(page.getByTestId("today-item").filter({ hasText: title })).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("today-item").filter({ hasText: title })).toBeVisible();
+
+  // Add → shopping, straight from Today.
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("To the shopping list").fill("Avocados");
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Added Avocados.")).toBeVisible();
+
+  // A question goes to Ask and comes back as cards, not a wall of text.
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Anything on your mind?").fill("What should we do this weekend?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.waitForURL("**/brain");
+  await expect(page.getByTestId("ask-answer")).toBeVisible();
+  await expect(page.getByTestId("idea-card").first()).toBeVisible();
+
+  // Something to file is sorted, confirmed, and shown back with Undo.
+  await page.getByLabel("Tell TwoFold anything").fill("Remind us about the pediatrician Thursday at 10");
+  await page.getByRole("button", { name: "Send" }).click();
+  const confirm = page.getByTestId("confirm-capture");
+  await expect(confirm).toBeVisible();
+  await confirm.click();
+  const filed = page.getByTestId("ask-filed");
+  await expect(filed).toContainText(/pediatrician/i);
+  await filed.getByRole("button", { name: "Undo" }).click();
+  await expect(filed).toContainText("Undone.");
 });

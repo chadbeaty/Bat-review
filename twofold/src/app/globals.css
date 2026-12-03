@@ -165,7 +165,7 @@ textarea {
   }
 }
 .settle {
-  animation: settle 0.32s var(--ease-fold) both;
+  animation: settle 0.32s var(--ease-fold) backwards;
 }
 
 @keyframes unfold {
@@ -265,7 +265,7 @@ textarea {
 
 /* Lists arrive one after another. */
 .stagger > * {
-  animation: settle 0.36s var(--ease-fold) both;
+  animation: settle 0.36s var(--ease-fold) backwards;
 }
 .stagger > *:nth-child(2) {
   animation-delay: 40ms;

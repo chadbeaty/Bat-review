@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AskAnswer, AskIdea } from "@/lib/ask";
 import type { CalItem } from "@/lib/calendar";
 import { addDays, formatDay, formatTime, weekdayOf, type IsoDate } from "@/lib/dates";
@@ -23,16 +23,17 @@ function getRecognition(): (new () => Recognition) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+const noop = () => () => undefined;
+
 /** Talk instead of type, where the phone's browser supports it. Words appear in the box as you speak. */
 export function useDictation(onText: (t: string) => void) {
-  const [supported, setSupported] = useState(false);
+  const supported = useSyncExternalStore(noop, () => Boolean(getRecognition()), () => false);
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
   const cb = useRef(onText);
   useEffect(() => {
     cb.current = onText;
   });
-  useEffect(() => setSupported(Boolean(getRecognition())), []);
   function toggle() {
     if (listening) {
       rec.current?.stop();

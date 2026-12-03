@@ -41,11 +41,33 @@ function useBriefing(kind: "daily" | "weekly", facts: BriefFacts) {
   return ai && wanted ? { text: ai.body, byAi: true } : { text: local, byAi: false };
 }
 
-export function DailyBrief() {
+export function DailyBrief({ compact = false }: { compact?: boolean }) {
   const { snap, today, me } = useHousehold();
   const share = snap.prefs?.ai_uses_household_context !== false;
   const facts = useMemo(() => dailyFacts(snap, today, me.user_id, share), [snap, today, me.user_id, share]);
   const { text, byAi } = useBriefing("daily", facts);
+  const [more, setMore] = useState(false);
+  if (compact) {
+    // One sentence at a glance; the rest is a tap away.
+    const first = text.match(/^.+?[.!?](\s|$)/)?.[0]?.trim() ?? text;
+    const rest = text.slice(first.length).trim();
+    return (
+      <div className="mt-2">
+        <p className="text-[16.5px] leading-relaxed text-ink-2" data-testid="briefing">
+          {more || !rest ? text : first}
+          {rest ? (
+            <>
+              {" "}
+              <button onClick={() => setMore(!more)} className="font-semibold text-fern" aria-expanded={more}>
+                {more ? "Less" : "More"}
+              </button>
+            </>
+          ) : null}
+        </p>
+        {byAi && more ? <AiNote /> : null}
+      </div>
+    );
+  }
   return (
     <>
       <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-ink-2 sm:text-[18px]" style={{ fontFamily: "var(--font-serif)" }} data-testid="briefing">
