@@ -259,3 +259,24 @@ test("Kids tab: this week's activities and the kids' to-dos, by child, with one-
   await sheet.getByRole("button", { name: "Add it" }).click();
   await expect(page.getByTestId("kids-week").getByText("Preschool")).toHaveCount(3);
 });
+
+test("the bell opens notifications over the whole screen, and closes again", async ({ page }) => {
+  await page.goto("/demo");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole("button", { name: /Open the household as Maya/ }).click();
+  await page.waitForURL("**/home");
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  await expect(dialog).toBeVisible();
+  const box = await dialog.boundingBox();
+  const vh = page.viewportSize()!.height;
+  // The sheet rises from the bottom of the screen, not boxed into the 64px header.
+  expect(box!.y + box!.height).toBeGreaterThan(vh - 4);
+  expect(box!.height).toBeGreaterThan(150);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  // The page scrolls and responds again.
+  await page.getByRole("link", { name: "Calendar" }).first().click();
+  await page.waitForURL("**/our-time");
+});

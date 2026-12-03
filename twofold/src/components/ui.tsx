@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Ink, Member } from "@/lib/data/types";
 import { Icon, type IconName } from "./Icon";
 
@@ -115,8 +116,10 @@ export function Sheet({ open, onClose, title, children, footer, wide = false }: 
       prev?.focus?.();
     };
   }, [open, onClose]);
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  // Rendered at the top of the page, so a sheet opened from inside the header (or anything else that boxes in
+  // "fixed" positioning) still covers the whole screen.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <button aria-label="Close" className="absolute inset-0 bg-ink/30 fadein" onClick={onClose} tabIndex={-1} />
       <div
@@ -136,7 +139,8 @@ export function Sheet({ open, onClose, title, children, footer, wide = false }: 
         <div className="overflow-y-auto px-5 pb-4 flex-1">{children}</div>
         {footer ? <div className="px-5 pt-3 pb-[calc(1rem+var(--safe-b))] bg-paper rounded-b-none sm:rounded-b-[var(--radius-xl)]">{footer}</div> : <div className="pb-[var(--safe-b)]" />}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
