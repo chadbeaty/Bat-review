@@ -345,6 +345,12 @@ test("Ask's suggested prompts do real things: dinner ingredients onto the list (
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(meal.getByRole("button", { name: /^Add / })).toBeVisible();
 
+  // Mid-conversation the prompts stay one tap away as chips above the box.
+  const chips = page.getByRole("list", { name: "More to ask" });
+  await expect(chips.getByRole("button")).toHaveCount(5);
+  await chips.getByRole("button", { name: "Shopping" }).click();
+  await expect(page.getByTestId("ask-thread").getByText("Make a shopping list")).toBeVisible();
+
   await page.goto("/brain");
   await page.getByRole("list", { name: "Try asking" }).getByRole("button", { name: /Add something to our calendar/ }).click();
   await expect(page.getByRole("dialog").filter({ hasText: "New event" })).toBeVisible();

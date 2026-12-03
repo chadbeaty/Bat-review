@@ -22,13 +22,13 @@ import { Doodle } from "@/components/Doodle";
 
 /* The suggested prompts. Each one does something real: an answer from your own household with buttons that file
    things (with Undo), or, for the calendar, the add-an-event sheet itself. */
-type Prompt = { text: string; room: string; icon: IconName; sub: string; opens?: "event" };
+type Prompt = { text: string; chip: string; room: string; icon: IconName; sub: string; opens?: "event" };
 const PROMPTS: Prompt[] = [
-  { text: "Plan our weekend", room: "today", icon: "sun", sub: "What's on, when you're free, ideas" },
-  { text: "What should we have for dinner?", room: "kids", icon: "bread", sub: "Easy ideas, ingredients in one tap" },
-  { text: "Help me organize the week", room: "calendar", icon: "checklist", sub: "What's late, what has no owner" },
-  { text: "Add something to our calendar", room: "us", icon: "calendar", sub: "An appointment, a practice, a plan", opens: "event" },
-  { text: "Make a shopping list", room: "lists", icon: "cart", sub: "Your list, plus the usuals you ran out of" },
+  { text: "Plan our weekend", chip: "Weekend", room: "today", icon: "sun", sub: "What's on, when you're free, ideas" },
+  { text: "What should we have for dinner?", chip: "Dinner", room: "kids", icon: "bread", sub: "Easy ideas, ingredients in one tap" },
+  { text: "Help me organize the week", chip: "The week", room: "calendar", icon: "checklist", sub: "What's late, what has no owner" },
+  { text: "Add something to our calendar", chip: "Add an event", room: "us", icon: "calendar", sub: "An appointment, a practice, a plan", opens: "event" },
+  { text: "Make a shopping list", chip: "Shopping", room: "lists", icon: "cart", sub: "Your list, plus the usuals you ran out of" },
 ];
 
 type Msg =
@@ -128,12 +128,12 @@ function AskPage() {
   const first = me.display_name.split(" ")[0];
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col pb-[calc(96px+var(--safe-b))] lg:pb-0">
+    <div className="mx-auto flex max-w-2xl flex-col pb-[calc(150px+var(--safe-b))] lg:pb-0">
       <div className="room-ask slip settle mb-5 flex items-center gap-3 py-4 pl-5 pr-3 sm:px-6 sm:py-5">
         <Doodle name="ask" size={52} className="doodle-in -ml-1 shrink-0" />
         <h1 className="t-title min-w-0 flex-1">Ask TwoFold</h1>
-        <button onClick={() => setHistory(true)} className="press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-paper px-4 text-[14px] font-semibold text-ink-2">
-          <Icon name="history" size={17} /> History
+        <button onClick={() => setHistory(true)} aria-label="History" title="History" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-paper text-ink-2">
+          <Icon name="history" size={20} />
         </button>
       </div>
 
@@ -190,8 +190,27 @@ function AskPage() {
       )}
 
       {/* The box sits at the bottom, within thumb reach, above the tab bar. */}
-      <div className="fixed inset-x-0 bottom-[calc(var(--nav-h)+var(--safe-b))] z-30 border-t border-crease bg-linen/95 px-4 pt-2.5 pb-2.5 backdrop-blur-sm lg:sticky lg:bottom-0 lg:mt-6 lg:rounded-t-[var(--radius-lg)] lg:border-x lg:pb-4">
+      <div className="fixed inset-x-0 bottom-[calc(var(--nav-h)+var(--safe-b))] z-30 border-t border-crease bg-linen px-4 pt-2.5 pb-2.5 lg:sticky lg:bottom-0 lg:mt-6 lg:rounded-t-[var(--radius-lg)] lg:border-x lg:pb-4">
         <div className="mx-auto max-w-2xl">
+          {msgs.length ? (
+            // Mid-conversation, the suggestions stay one tap away as a row of chips.
+            <ul aria-label="More to ask" className="no-scrollbar scroll-fade -mx-4 mb-2 flex gap-2 overflow-x-auto px-4">
+              {PROMPTS.map((p) => (
+                <li key={p.text} className={`room-${p.room} shrink-0`}>
+                  <button
+                    onClick={() => (p.opens === "event" ? setAddingEvent(true) : void ask(p.text))}
+                    disabled={brain.busy}
+                    className="press inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-crease-2 bg-paper pl-2.5 pr-3.5 text-[14px] font-semibold text-ink-2 disabled:opacity-50"
+                  >
+                    <span className="text-[var(--room)]">
+                      <Icon name={p.icon} size={16} />
+                    </span>
+                    {p.chip}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <AskBox label={null} pinned busy={brain.busy} onAsk={ask} hint="Ask or tell TwoFold anything…" />
         </div>
       </div>
