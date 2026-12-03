@@ -2,15 +2,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePlayers } from "@/components/PlayerProvider";
+import { BatPicker } from "@/components/BatPicker";
 import { Button, Empty, Meter, PageSkeleton, PageTitle, Panel, SectionTitle, Stat } from "@/components/ui";
 import { CATEGORY_LABEL } from "@/engine/scoring";
 import type { ScoreCategoryKey } from "@/engine/types";
+import { BAT_CERTS } from "@/lib/batcatalog";
 import { MIN_SWINGS_TO_COMPARE, batStats, type BatStats } from "@/lib/batdna";
 import { shrinkPhoto } from "@/lib/photo";
 import { db, uid } from "@/lib/store/db";
 import { BALANCE_LABEL, type Bat, type BatBalance, type Session, type SwingRecord } from "@/lib/store/types";
-
-const CERTS = ["USSSA", "USA/ASA", "NSA", "ISA", "SSUSA (senior)", "Multi-stamp", "Other"];
 
 export default function BatsPage() {
   const { ready, player } = usePlayers();
@@ -41,7 +41,7 @@ export default function BatsPage() {
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!player) return;
-    if (!form.brand.trim() || !form.model.trim()) return setErr("Brand and model, please.");
+    if (!form.brand.trim() || !form.model.trim()) return setErr("Pick a brand and model, please.");
     const len = form.lengthIn ? Number(form.lengthIn) : null;
     const wt = form.weightOz ? Number(form.weightOz) : null;
     if (len !== null && (len < 24 || len > 36)) return setErr("Length should be 24–36 in.");
@@ -95,8 +95,21 @@ export default function BatsPage() {
       {adding && (
         <Panel className="mb-5 p-4">
           <form onSubmit={add} className="grid grid-cols-2 gap-3">
-            <input aria-label="Brand" placeholder="Brand (Miken, Easton…)" className={`${input} col-span-2`} value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
-            <input aria-label="Model" placeholder="Model" className={`${input} col-span-2`} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+            <BatPicker
+              brand={form.brand}
+              model={form.model}
+              inputClass={input}
+              onChange={(brand, model, hint) =>
+                setForm((f) => ({
+                  ...f,
+                  brand,
+                  model,
+                  // A listed model fills in its usual load and stamp; the player can still change both below.
+                  ...(hint?.loads?.length ? { balance: hint.loads[0] } : {}),
+                  ...(hint?.certs?.length ? { certification: hint.certs[0] } : {}),
+                }))
+              }
+            />
             <label className="flex items-center gap-2 rounded-xl border border-line-2 bg-night-3 px-3">
               <input aria-label="Length in inches" inputMode="numeric" className="min-h-11 w-full bg-transparent text-[16px] focus:outline-none" value={form.lengthIn} onChange={(e) => setForm({ ...form, lengthIn: e.target.value })} />
               <span className="text-sm text-chalk-3">in</span>
@@ -111,7 +124,7 @@ export default function BatsPage() {
               ))}
             </select>
             <select aria-label="Certification" className={`${input} col-span-2`} value={form.certification} onChange={(e) => setForm({ ...form, certification: e.target.value })}>
-              {CERTS.map((c) => (
+              {BAT_CERTS.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
