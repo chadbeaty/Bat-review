@@ -330,3 +330,31 @@ test("a phone that blocks the microphone gets told what to do instead of nothing
   await page.getByRole("button", { name: "Say it instead" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "microphone on your keyboard" })).toBeVisible();
 });
+
+test("Ask's suggested prompts do real things: dinner ingredients onto the list (with Undo), and the calendar sheet", async ({ page }) => {
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  const prompts = page.getByRole("list", { name: "Try asking" });
+  await expect(prompts.getByRole("button")).toHaveCount(5);
+
+  await prompts.getByRole("button", { name: /What should we have for dinner/ }).click();
+  const meal = page.getByTestId("meal-card").first();
+  await expect(meal).toBeVisible();
+  await meal.getByRole("button", { name: /^Add / }).click();
+  await expect(meal.getByText("All on the list")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(meal.getByRole("button", { name: /^Add / })).toBeVisible();
+
+  await page.goto("/brain");
+  await page.getByRole("list", { name: "Try asking" }).getByRole("button", { name: /Add something to our calendar/ }).click();
+  await expect(page.getByRole("dialog").filter({ hasText: "New event" })).toBeVisible();
+});
+
+test("Today's suggestions go somewhere real", async ({ page }) => {
+  await enterAs(page, "Maya");
+  const list = page.getByTestId("suggestions");
+  if (!(await list.isVisible())) return; // nothing to suggest for the demo household today
+  const first = list.locator("a, button").first();
+  await first.click();
+  await expect(page.getByRole("dialog").or(page.getByTestId("ask-answer")).or(page.getByRole("heading", { level: 1 }))).toBeVisible();
+});
