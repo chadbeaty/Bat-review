@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import { TASK_CATEGORIES, type Recurrence } from "@/lib/ai/schema";
+import { TASK_CATEGORIES, type Recurrence, type Weekday } from "@/lib/ai/schema";
 import { ALERT_CHOICES, clashesWith, defaultAlerts } from "@/lib/calendar";
-import { addDays, dayInSentence, describeRecurrence, formatDay, formatLongDate, formatTime, upcomingOccurrence, weekdayOf } from "@/lib/dates";
+import { addDays, type IsoDate, dayInSentence, describeRecurrence, formatDay, formatLongDate, formatTime, upcomingOccurrence, weekdayOf } from "@/lib/dates";
 import { completeReminder, completeTask, snoozeReminder } from "@/lib/data/ops";
 import type { Reminder, ShoppingItem, Task } from "@/lib/data/types";
 import { Icon } from "./Icon";
@@ -36,53 +36,98 @@ function OwnerPicker({ value, onChange, label = "Who's on it" }: { value: string
 }
 
 /** Today / Tomorrow / pick a date: the common answers are one tap. */
-const SHORT_DAY: Record<string, string> = { MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat", SU: "Sun" };
+const SHORT_DAY: Record<Weekday, string> = { MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat", SU: "Sun" };
+/** Monday-first, the way people say a schedule ("Monday, Wednesday, Friday"). */
+const WEEK_ORDER: Weekday[] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
-export function DayChoice({ id, value, onChange, allowNone = false }: { id: string; value: string | null; onChange: (v: string | null) => void; allowNone?: boolean }) {
+/** The next date (today or later) that falls on `wd`. */
+export function nextDateOn(today: IsoDate, wd: Weekday): IsoDate {
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, i);
+    if (weekdayOf(d) === wd) return d;
+  }
+  return today;
+}
+
+/** Days in week order, as "Mon, Wed and Fri". */
+export function daysInWords(days: Weekday[]): string {
+  const names = WEEK_ORDER.filter((d) => days.includes(d)).map((d) => SHORT_DAY[d]);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
+}
+
+/**
+ * Today / Tomorrow / pick a date, plus Mon–Sun. Tapping a weekday picks its next date. With `days`, the weekday row
+ * becomes multi-select ("Mon, Wed, Fri") for schedules that repeat on several days.
+ */
+export function DayChoice({ id, value, onChange, allowNone = false, days, onDays }: { id: string; value: string | null; onChange: (v: string | null) => void; allowNone?: boolean; days?: Weekday[]; onDays?: (d: Weekday[]) => void }) {
   const { today } = useHousehold();
   const tomorrow = addDays(today, 1);
-  // The coming week, one tap per day: tap "Tue" for the next Tuesday.
-  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1));
-  const inWeek = Boolean(value && week.includes(value));
-  const quick = value === today ? "today" : value === tomorrow ? "tomorrow" : inWeek ? "week" : value ? "pick" : "none";
+  const multi = Boolean(onDays);
+  const picked = multi && (days?.length ?? 0) > 0;
+  const week = WEEK_ORDER.map((wd) => ({ wd, date: nextDateOn(today, wd) }));
+  const inWeek = Boolean(value && week.some((w) => w.date === value));
+  const quick = picked ? "week" : value === today ? "today" : value === tomorrow ? "tomorrow" : inWeek ? "week" : value ? "pick" : "none";
   const [picking, setPicking] = useState(quick === "pick");
   const chip = (on: boolean) => `press h-11 rounded-full border px-4 text-[15px] font-medium ${on ? "border-fern bg-fern text-paper" : "border-crease-2 bg-paper text-ink-2"}`;
+  const top = (v: string | null) => {
+    setPicking(false);
+    onDays?.([]);
+    onChange(v);
+  };
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap gap-2" role="group" aria-label="When">
         {allowNone ? (
-          <button type="button" aria-pressed={quick === "none" && !picking} className={chip(quick === "none" && !picking)} onClick={() => { setPicking(false); onChange(null); }}>
+          <button type="button" aria-pressed={quick === "none" && !picking} className={chip(quick === "none" && !picking)} onClick={() => top(null)}>
             Anytime
           </button>
         ) : null}
-        <button type="button" aria-pressed={quick === "today" && !picking} className={chip(quick === "today" && !picking)} onClick={() => { setPicking(false); onChange(today); }}>
+        <button type="button" aria-pressed={quick === "today" && !picking} className={chip(quick === "today" && !picking)} onClick={() => top(today)}>
           Today
         </button>
-        <button type="button" aria-pressed={quick === "tomorrow" && !picking} className={chip(quick === "tomorrow" && !picking)} onClick={() => { setPicking(false); onChange(tomorrow); }}>
+        <button type="button" aria-pressed={quick === "tomorrow" && !picking} className={chip(quick === "tomorrow" && !picking)} onClick={() => top(tomorrow)}>
           Tomorrow
         </button>
-        <button type="button" aria-pressed={picking || quick === "pick"} className={chip(picking || quick === "pick")} onClick={() => setPicking(true)}>
+        <button
+          type="button"
+          aria-pressed={picking || quick === "pick"}
+          className={chip(picking || quick === "pick")}
+          onClick={() => {
+            setPicking(true);
+            onDays?.([]);
+          }}
+        >
           {quick === "pick" && value ? formatDay(value, today) : "Pick a date"}
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1" role="group" aria-label="Day of the week">
-        {week.map((d) => {
-          const on = value === d && !picking;
+        {week.map(({ wd, date }) => {
+          const on = !picking && (multi && picked ? Boolean(days?.includes(wd)) : value === date);
           return (
             <button
-              key={d}
+              key={wd}
               type="button"
               aria-pressed={on}
-              aria-label={formatLongDate(d)}
-              onClick={() => { setPicking(false); onChange(d); }}
+              aria-label={formatLongDate(date)}
+              onClick={() => {
+                setPicking(false);
+                if (!multi) return onChange(date);
+                // Several days: toggle this one in or out; the series starts on the soonest chosen day.
+                const base = picked ? (days ?? []) : [];
+                const next = base.includes(wd) ? base.filter((d) => d !== wd) : [...base, wd];
+                const ordered = WEEK_ORDER.filter((d) => next.includes(d));
+                onDays?.(ordered);
+                onChange(ordered.length ? ordered.map((d) => nextDateOn(today, d)).sort()[0] : today);
+              }}
               className={`press flex h-[52px] flex-col items-center justify-center rounded-[14px] border leading-tight ${on ? "border-fern bg-fern text-paper" : "border-crease-2 bg-paper text-ink-2"}`}
             >
-              <span className="text-[13.5px] font-semibold">{SHORT_DAY[weekdayOf(d)]}</span>
-              <span className={`text-[12px] tabular ${on ? "text-paper/80" : "text-ink-4"}`}>{Number(d.slice(8, 10))}</span>
+              <span className="text-[13.5px] font-semibold">{SHORT_DAY[wd]}</span>
+              <span className={`text-[12px] tabular ${on ? "text-paper/80" : "text-ink-4"}`}>{Number(date.slice(8, 10))}</span>
             </button>
           );
         })}
       </div>
+      {multi ? <p className="text-[12.5px] text-ink-3">{(days?.length ?? 0) > 1 ? `${daysInWords(days ?? [])}, each week` : "Tap more than one day for a weekly schedule."}</p> : null}
       {picking || quick === "pick" ? <input id={id} type="date" className="field" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} aria-label="Date" /> : <input id={id} type="hidden" value={value ?? ""} readOnly />}
     </div>
   );
@@ -586,14 +631,68 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
   const isMoney = MONEY_KINDS.includes(r.kind ?? "general");
   const start = r.remind_time?.slice(0, 5) || null;
   const end = start && r.end_time ? r.end_time.slice(0, 5) : null;
-  const clashes = r.remind_on && start && !MONEY_KINDS.includes(r.kind ?? "general") ? clashesWith(snap, { date: r.remind_on, start, end, ignoreId: reminder?.id }) : [];
-  const badEnd = Boolean(start && end && end <= start);
+
+  // Several weekdays ("preschool Mon, Wed, Fri"), each with the same time or its own.
+  const startRule = reminder?.recurrence;
+  const [days, setDays] = useState<Weekday[]>(startRule?.freq === "weekly" && (startRule.weekdays?.length ?? 0) > 1 ? WEEK_ORDER.filter((d) => startRule.weekdays!.includes(d)) : []);
+  const multi = days.length > 1 && !isMoney;
+  const [sameTime, setSameTime] = useState(true);
+  const [dayTimes, setDayTimes] = useState<Partial<Record<Weekday, { start: string | null; end: string | null }>>>({});
+  const [multiRepeat, setMultiRepeat] = useState<"weekly" | "weekly2" | "once">(startRule?.interval === 2 ? "weekly2" : "weekly");
+  const [until, setUntil] = useState(startRule?.until ?? "");
+  const slot = (d: Weekday) => {
+    const t = sameTime ? { start, end } : { start: dayTimes[d]?.start ?? start, end: dayTimes[d]?.end ?? end };
+    return { start: t.start || null, end: t.start && t.end ? t.end : null };
+  };
+  const badDay = multi && days.some((d) => {
+    const t = slot(d);
+    return Boolean(t.start && t.end && t.end <= t.start);
+  });
+
+  const clashes = !multi && r.remind_on && start && !MONEY_KINDS.includes(r.kind ?? "general") ? clashesWith(snap, { date: r.remind_on, start, end, ignoreId: reminder?.id }) : [];
+  const badEnd = Boolean(start && end && end <= start) || badDay;
   const amount = amountText.trim() ? Number(amountText.replace(/[$,\s]/g, "")) : null;
   const badAmount = amount != null && (!Number.isFinite(amount) || amount < 0);
+
+  function saveDays(title: string) {
+    const base: Partial<Reminder> = { title, kind: r.kind, location: r.location?.trim() || null, amount: null, alerts: r.alerts ?? null, for_user_id: r.for_user_id ?? null, notes: r.notes?.trim() || null };
+    const rows: Partial<Reminder>[] = [];
+    if (multiRepeat === "once") {
+      for (const d of days) rows.push({ ...base, remind_on: nextDateOn(today, d), remind_time: slot(d).start, end_time: slot(d).end, recurrence: null });
+    } else {
+      // One weekly series per distinct time, so "Mon & Wed 8:30, Fri 9:00" is two tidy series.
+      const groups = new Map<string, Weekday[]>();
+      for (const d of days) {
+        const t = slot(d);
+        const key = `${t.start ?? ""}|${t.end ?? ""}`;
+        groups.set(key, [...(groups.get(key) ?? []), d]);
+      }
+      for (const [key, group] of groups) {
+        const [s0, e0] = key.split("|");
+        rows.push({
+          ...base,
+          remind_on: group.map((d) => nextDateOn(today, d)).sort()[0],
+          remind_time: s0 || null,
+          end_time: e0 || null,
+          recurrence: { freq: "weekly", interval: multiRepeat === "weekly2" ? 2 : 1, weekdays: group, ...(until ? { until } : {}) },
+        });
+      }
+    }
+    const [first, ...rest] = rows;
+    if (reminder) update("reminders", reminder, first);
+    const added = (reminder ? rest : rows).map((row) => insert("reminders", row));
+    toast({
+      text: `${title} on ${daysInWords(days)}${multiRepeat === "once" ? "." : multiRepeat === "weekly2" ? ", every other week." : ", every week."}`,
+      tone: "ok",
+      ...(added.length && !reminder ? { action: { label: "Undo", run: () => added.forEach((a) => update("reminders", a, { deleted_at: new Date().toISOString() })) } } : {}),
+    });
+    onClose();
+  }
 
   function save() {
     const title = (r.title ?? "").trim();
     if (!title || !r.remind_on || badEnd || badAmount) return;
+    if (multi) return saveDays(title);
     const clean: Partial<Reminder> = {
       title,
       kind: r.kind,
@@ -652,7 +751,7 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
         </div>
         <div>
           <Label htmlFor="r-date">{isMoney ? "Due" : "When"}</Label>
-          <DayChoice id="r-date" value={r.remind_on ?? null} onChange={(v) => setR({ ...r, remind_on: v ?? today })} />
+          <DayChoice id="r-date" value={r.remind_on ?? null} onChange={(v) => setR({ ...r, remind_on: v ?? today })} {...(isMoney ? {} : { days, onDays: setDays })} />
         </div>
         {isMoney ? (
           <div>
@@ -663,6 +762,24 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
             {badAmount ? <p className="mt-1 text-[13.5px] text-alert">That doesn&apos;t look like an amount.</p> : null}
           </div>
         ) : (
+          <div className="space-y-2">
+          {multi ? <Toggle checked={sameTime} onChange={setSameTime} label="Same time each day" description={sameTime ? undefined : "Set a time for each day below."} /> : null}
+          {multi && !sameTime ? (
+            <div className="space-y-2" data-testid="day-times">
+              <div className="grid grid-cols-[44px_1fr_1fr] gap-2 text-[13px] font-semibold text-ink-3" aria-hidden>
+                <span />
+                <span>Starts</span>
+                <span>Ends</span>
+              </div>
+              {days.map((d) => (
+                <div key={d} className="grid grid-cols-[44px_1fr_1fr] items-center gap-2">
+                  <span className="text-[15px] font-semibold text-ink-2">{SHORT_DAY[d]}</span>
+                  <input type="time" className="field" aria-label={`${SHORT_DAY[d]} starts`} value={slot(d).start ?? ""} onChange={(e) => setDayTimes({ ...dayTimes, [d]: { start: e.target.value || null, end: slot(d).end } })} />
+                  <input type="time" className="field" aria-label={`${SHORT_DAY[d]} ends`} disabled={!slot(d).start} value={slot(d).end ?? ""} onChange={(e) => setDayTimes({ ...dayTimes, [d]: { start: slot(d).start, end: e.target.value || null } })} />
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="r-time" hint="optional">
@@ -677,9 +794,41 @@ export function ReminderSheet({ reminder, onClose, initial }: { reminder?: Remin
               <input id="r-end" type="time" className="field" disabled={!start} value={end ?? ""} onChange={(e) => setR({ ...r, end_time: e.target.value || null })} />
             </div>
           </div>
+          )}
+          </div>
         )}
-        {badEnd ? <p className="text-[13.5px] text-alert">The end time is before the start.</p> : null}
-        <EventRepeat date={r.remind_on || today} value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
+        {badEnd ? <p className="text-[13.5px] text-alert">{badDay ? "One of the end times is before its start." : "The end time is before the start."}</p> : null}
+        {multi ? (
+          <div className="space-y-3">
+            <fieldset>
+              <legend className="mb-1.5 text-[14px] font-semibold text-ink-2">Repeats</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {([["weekly", "Every week"], ["weekly2", "Every other week"], ["once", "Just this week"]] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={multiRepeat === v}
+                    onClick={() => setMultiRepeat(v)}
+                    className={`press inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium ${multiRepeat === v ? "bg-fern text-paper" : "bg-paper-2 text-ink-2 hover:bg-crease/60"}`}
+                  >
+                    {v !== "once" ? <Icon name="repeat" size={14} /> : null}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {multiRepeat !== "once" ? (
+              <div>
+                <Label htmlFor="r-until-days" hint="optional">
+                  Last time
+                </Label>
+                <input id="r-until-days" type="date" className="field" min={today} value={until} onChange={(e) => setUntil(e.target.value)} />
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <EventRepeat date={r.remind_on || today} value={r.recurrence ?? null} onChange={(rec) => setR({ ...r, recurrence: rec })} />
+        )}
         {clashes.length ? (
           <div className="settle flex items-start gap-2.5 rounded-[14px] bg-ochre-wash px-3.5 py-3 text-[14px] text-ink-2" role="status" data-testid="clash-warning">
             <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-ochre" />

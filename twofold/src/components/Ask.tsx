@@ -219,7 +219,7 @@ export function AnswerCards({ answer }: { answer: AskAnswer }) {
         <div key={d.date} className="card px-4 py-3">
           <p className="flex items-baseline justify-between text-[14px] font-semibold text-ink-2">
             <span>{formatDay(d.date, today)}</span>
-            <Link href={`/our-time?view=day&date=${d.date}`} className="text-[13px] font-semibold text-fern">
+            <Link href={`/our-time?view=day&d=${d.date}`} className="text-[13px] font-semibold text-fern">
               Open
             </Link>
           </p>

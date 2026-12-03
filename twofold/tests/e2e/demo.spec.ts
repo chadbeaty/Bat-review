@@ -177,7 +177,7 @@ test("an event's day can be picked by weekday (Mon–Sun) in one tap", async ({ 
   const days = sheet.getByRole("group", { name: "Day of the week" }).getByRole("button");
   await expect(days).toHaveCount(7);
   const fourOut = days.nth(3);
-  const label = (await fourOut.getAttribute("aria-label"))!;
+  const label = (await fourOut.getAttribute("aria-label"))!; // Thursday's next date
   await fourOut.click();
   await expect(fourOut).toHaveAttribute("aria-pressed", "true");
   await expect(sheet.getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "false");
@@ -188,4 +188,43 @@ test("an event's day can be picked by weekday (Mon–Sun) in one tap", async ({ 
   await page.goto("/our-time");
   await page.getByTestId("reminder-row").filter({ hasText: "Soccer practice" }).first().getByText("Soccer practice").click();
   await expect(page.getByRole("dialog").getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("several weekdays with their own times: preschool Mon, Wed, Fri", async ({ page }) => {
+  await enterAs(page, "Maya");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: /Something on the calendar/ }).click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "New event" });
+  await sheet.getByLabel("What").fill("Preschool");
+  const row = sheet.getByRole("group", { name: "Day of the week" });
+  for (const day of ["Monday", "Wednesday", "Friday"]) await row.getByRole("button", { name: new RegExp(`^${day}`) }).click();
+  for (const day of ["Monday", "Wednesday", "Friday"]) await expect(row.getByRole("button", { name: new RegExp(`^${day}`) })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByText("Mon, Wed and Fri, each week")).toBeVisible();
+
+  // Same time by default; switch it off to give Friday its own time.
+  await sheet.getByLabel("Starts").fill("08:30");
+  await sheet.getByLabel("Ends").fill("12:00");
+  await sheet.getByRole("switch", { name: "Same time each day" }).click();
+  await expect(sheet.getByLabel("Mon starts")).toHaveValue("08:30");
+  await sheet.getByLabel("Fri starts").fill("09:00");
+  await sheet.getByLabel("Fri ends").fill("11:30");
+  await expect(sheet.getByRole("button", { name: "Every week" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(page.getByText("Preschool on Mon, Wed and Fri, every week.")).toBeVisible();
+
+  // Two tidy series: Mon & Wed 8:30–12:00, Fri 9:00–11:30. Each shows in the week view on the right days.
+  const saved = await page.evaluate(() => {
+    const raw = Object.keys(localStorage).map((k) => localStorage.getItem(k) ?? "").find((v) => v.includes("Preschool"))!;
+    const found: { remind_time: string; end_time: string; recurrence: { weekdays: string[] } }[] = [];
+    JSON.parse(raw, (_k, v) => {
+      if (v && typeof v === "object" && v.title === "Preschool" && !v.deleted_at) found.push(v);
+      return v;
+    });
+    return found.map((x) => `${x.recurrence.weekdays.join("+")} ${x.remind_time}-${x.end_time}`).sort();
+  });
+  expect(saved).toEqual(["FR 09:00-11:30", "MO+WE 08:30-12:00"]);
+  // Next week has all three days, whatever today is.
+  const nextWeek = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
+  await page.goto(`/our-time?view=week&d=${nextWeek}`);
+  await expect(page.getByTestId("week-day").filter({ hasText: "Preschool" })).toHaveCount(3);
 });
