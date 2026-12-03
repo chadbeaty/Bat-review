@@ -356,5 +356,5 @@ test("Today's suggestions go somewhere real", async ({ page }) => {
   if (!(await list.isVisible())) return; // nothing to suggest for the demo household today
   const first = list.locator("a, button").first();
   await first.click();
-  await expect(page.getByRole("dialog").or(page.getByTestId("ask-answer")).or(page.getByRole("heading", { level: 1 }))).toBeVisible();
+  await expect(page.getByRole("dialog").or(page.getByTestId("ask-answer")).or(page.getByRole("heading", { level: 1 })).first()).toBeVisible();
 });
