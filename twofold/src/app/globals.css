@@ -468,7 +468,12 @@ textarea {
   background: linear-gradient(90deg, var(--color-paper-2) 0, var(--color-crease) 50%, var(--color-paper-2) 100%);
   background-size: 400px 100%;
   animation: shimmer 1.2s linear infinite;
-  border-radius: var(--radius-sm);
+}
+/* Its default corner sits under the utilities, so rounded-full and friends still win. */
+@layer base {
+  .skeleton {
+    border-radius: var(--radius-sm);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
