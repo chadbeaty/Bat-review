@@ -110,8 +110,12 @@ export type GapperCapturePlugin = {
   /** Locks focus and exposure on a point (0–1 coordinates), e.g. the plate. */
   lockFocus(o: { x: number; y: number }): Promise<void>;
   deleteRecording(o: { path: string }): Promise<void>;
-  /** Says text out loud through the phone's speaker, even while recording (native voice). Older app builds lack it. */
-  speak?(o: { text: string }): Promise<void>;
+  /**
+   * Says text out loud through the phone's speaker, even while recording (native voice). `voice` is the voice the
+   * player picked in Profile (the web voice's voiceURI, which on iPhone is the system voice id); without it the app
+   * uses the most natural English voice installed. Older app builds lack it.
+   */
+  speak?(o: { text: string; voice?: string }): Promise<void>;
   addListener(event: "previewState", cb: (s: PreviewState) => void): Promise<Listener>;
   addListener(event: "swingMark", cb: (m: { t: number; kind: "motion" | "audio" }) => void): Promise<Listener>;
 };

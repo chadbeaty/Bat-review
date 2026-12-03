@@ -106,11 +106,12 @@ export function gapSpoken(seconds: number): string {
   return `${head} ${frac.split("").map((d) => DIGIT[Number(d)]).join(" ")}`;
 }
 
-/** What the voice says after a swing in scoreboard mode: "72. Gap, point two one. Hands dropped." */
+/** What the voice says after a swing in scoreboard mode: "72, with a point two one gap. Hands dropped." */
 export function scoreboardSpeech(score: number | null, gap: GapReading, cue: string): string {
-  const parts: string[] = [];
-  if (score !== null) parts.push(`${score}.`);
-  if (gap.ok) parts.push(`Gap, ${gapSpoken(gap.seconds)}.`);
-  parts.push(cue);
-  return parts.join(" ");
+  if (score !== null && gap.ok) return `${score}, with a ${gapSpoken(gap.seconds)} gap. ${cue}`;
+  if (gap.ok) return `${cap(gapSpoken(gap.seconds))} gap. ${cue}`;
+  if (score !== null) return `${score}. ${cue}`;
+  return cue;
 }
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

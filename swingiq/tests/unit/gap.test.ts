@@ -104,7 +104,7 @@ describe("gap timer", () => {
 
   it("builds the scoreboard callout", () => {
     const ok = gapReading(swing({ footPlant: 1000, contact: 1210 }));
-    expect(scoreboardSpeech(72, ok, "Hands dropped.")).toBe("72. Gap, point two one. Hands dropped.");
+    expect(scoreboardSpeech(72, ok, "Hands dropped.")).toBe("72, with a point two one gap. Hands dropped.");
     const no = gapReading(swing({ footPlant: null, st: null }));
     expect(scoreboardSpeech(72, no, "Hands dropped.")).toBe("72. Hands dropped.");
     expect(scoreboardSpeech(null, no, "Stay in view.")).toBe("Stay in view.");

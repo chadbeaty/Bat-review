@@ -7,7 +7,8 @@ import { HittingProfile } from "@/components/HittingProfile";
 import { PlayerForm } from "@/components/PlayerForm";
 import { usePlayers } from "@/components/PlayerProvider";
 import { Button, PageTitle, Panel, Segmented, SectionTitle, Toggle } from "@/components/ui";
-import { voice, type VoiceFrequency } from "@/live/voice";
+import { voice, voiceRank, type VoiceFrequency } from "@/live/voice";
+import { speak } from "@/native/speak";
 import { db } from "@/lib/store/db";
 import { toCsv, validationRows } from "@/lib/validation";
 import type { Player } from "@/lib/store/types";
@@ -169,16 +170,19 @@ export default function ProfilePage() {
             onChange={(e) => updateSettings({ voiceURI: e.target.value || null })}
             className="min-h-10 max-w-[60%] rounded-lg border border-line bg-night-3 px-2 text-sm"
           >
-            <option value="">Phone default</option>
+            <option value="">Most natural (auto)</option>
             {voices.map((v) => (
-              <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>
+              <option key={v.voiceURI} value={v.voiceURI}>{v.name}{voiceRank(v) >= 45 ? " ★" : ""}</option>
             ))}
           </select>
         </div>
         <div className="py-3">
-          <Button variant="ghost" onClick={() => voice.say("Good swing. Hands stayed up.", settings.voiceURI)} disabled={!voice.supported()}>
+          <Button variant="ghost" onClick={() => speak("Nice swing. Your hands stayed up that time.", { voiceOn: true, quiet: false, voiceURI: settings.voiceURI })} disabled={!voice.supported()}>
             Test voice
           </Button>
+          <p className="mt-2 text-[13px] text-chalk-3">
+            Sounds robotic? Your phone only comes with a basic voice. On iPhone, open Settings › Accessibility › Spoken Content (Read &amp; Speak on newer iPhones) › Voices › English, and download an Enhanced or Premium voice like Ava, Zoe, Evan or Nathan. Gapper switches to the best one on its own.
+          </p>
         </div>
       </Panel>
 
