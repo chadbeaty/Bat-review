@@ -232,7 +232,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
           </header>
-          <main className="px-4 pb-[calc(var(--nav-h)+var(--safe-b)+40px)] pt-1 sm:px-6 lg:px-10 lg:pb-16 lg:pt-4">{children}</main>
+          <main className="px-4 pb-[calc(var(--nav-h)+var(--safe-b)+40px)] pt-1 sm:px-6 lg:px-10 lg:pb-16 lg:pt-4">
+            {/* Each screen fades in when you switch tabs: quick, and off for anyone who's asked for less motion. */}
+            <div key={active ?? pathname} className="screen-in">
+              {children}
+            </div>
+          </main>
         </div>
       </div>
 

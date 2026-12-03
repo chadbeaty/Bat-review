@@ -366,6 +366,20 @@ textarea {
   animation: fadein 0.2s ease-out both;
 }
 
+/* Switching tabs: the new screen fades in. Opacity only: a transform here would knock pinned things (the Ask box)
+   out of place while it runs. Short enough to never feel like waiting. */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.screen-in {
+  animation: screen-in 0.22s var(--ease-fold) backwards;
+}
+
 @keyframes tick {
   0% {
     stroke-dashoffset: 16;

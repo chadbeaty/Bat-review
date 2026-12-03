@@ -10,7 +10,7 @@ import { Outbox, type Op } from "@/lib/data/outbox";
 import { StoreError, type LiveStatus, type Store } from "@/lib/data/store";
 import { KEYS, type Member, type Snapshot, type TableName, type Tables } from "@/lib/data/types";
 import { cloudEnabled, supabase } from "@/lib/supabase/client";
-import { useToast } from "./ui";
+import { Skeleton, useToast } from "./ui";
 
 /*
   The household in memory. Every change is applied on screen immediately (optimistic), queued in the outbox, and sent
@@ -107,8 +107,32 @@ export function HouseholdBoot({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   if (problem) return <BootMessage text={problem} retry />;
-  if (!store) return <BootMessage text="Opening your household…" />;
+  if (!store) return <BootShell />;
   return <HouseholdProvider store={store}>{children}</HouseholdProvider>;
+}
+
+/**
+  While the household opens: the outline of the app itself (top bar, a slip, two cards, the tab bar) rather than a
+  blank page, so it feels like TwoFold is arriving, not missing. Same sizes as the real thing, so nothing jumps.
+*/
+function BootShell() {
+  return (
+    <div className="min-h-dvh fadein" aria-busy="true">
+      <p className="sr-only" role="status">
+        Opening your household…
+      </p>
+      <div className="mx-auto max-w-2xl px-4">
+        <div className="flex h-[calc(var(--head-h)+var(--safe-t))] items-center justify-between pt-[var(--safe-t)]">
+          <div className="skeleton h-7 w-7 rounded-md" />
+          <div className="skeleton h-9 w-16 rounded-full" />
+        </div>
+        <div className="skeleton mb-5 mt-1 h-[88px] rounded-[22px_22px_22px_8px]" />
+        <Skeleton lines={4} className="mb-5" />
+        <Skeleton lines={2} />
+      </div>
+      <div className="fixed inset-x-0 bottom-0 h-[calc(var(--nav-h)+var(--safe-b))] border-t border-crease bg-paper lg:hidden" />
+    </div>
+  );
 }
 
 export function BootMessage({ text, retry = false }: { text: string; retry?: boolean }) {
@@ -276,7 +300,7 @@ function HouseholdProvider({ store, children }: { store: Store; children: React.
   }, [snap, store, live, pending, failed, clock, insert, update, reload]);
 
   if (loadError) return <BootMessage text={loadError} retry />;
-  if (!snap) return <BootMessage text="Opening your household…" />;
+  if (!snap) return <BootShell />;
   return <HouseholdCtx.Provider value={value}>{children}</HouseholdCtx.Provider>;
 }
 
