@@ -3,8 +3,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AnswerCards, AskBox } from "@/components/Ask";
 import { ReviewSheet, useBrain } from "@/components/Brain";
-import { Icon } from "@/components/Icon";
+import { Icon, type IconName } from "@/components/Icon";
 import { useHousehold } from "@/components/household";
+import { ReminderSheet } from "@/components/items";
 import { NoteRow } from "@/components/notes";
 import { Empty, InkMark, Pill, Segmented, Sheet } from "@/components/ui";
 import { answer, type AskAnswer } from "@/lib/ask";
@@ -19,8 +20,16 @@ import { Doodle } from "@/components/Doodle";
   The full record of what was captured and who did what lives under History.
 */
 
-const PROMPT_ROOMS = ["today", "calendar", "lists", "us", "kids"];
-const PROMPTS = ["What should we do this weekend?", "What's coming up this week?", "Help me organize our errands", "Find us a date night idea", "Add milk and eggs to the shopping list"];
+/* The suggested prompts. Each one does something real: an answer from your own household with buttons that file
+   things (with Undo), or, for the calendar, the add-an-event sheet itself. */
+type Prompt = { text: string; room: string; icon: IconName; sub: string; opens?: "event" };
+const PROMPTS: Prompt[] = [
+  { text: "Plan our weekend", room: "today", icon: "sun", sub: "What's on, when you're free, ideas" },
+  { text: "What should we have for dinner?", room: "kids", icon: "bread", sub: "Easy ideas, ingredients in one tap" },
+  { text: "Help me organize the week", room: "calendar", icon: "checklist", sub: "What's late, what has no owner" },
+  { text: "Add something to our calendar", room: "us", icon: "calendar", sub: "An appointment, a practice, a plan", opens: "event" },
+  { text: "Make a shopping list", room: "lists", icon: "cart", sub: "Your list, plus the usuals you ran out of" },
+];
 
 type Msg =
   | { id: number; who: "me"; text: string }
@@ -82,6 +91,7 @@ function AskPage() {
   const params = useSearchParams();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [history, setHistory] = useState(false);
+  const [addingEvent, setAddingEvent] = useState(false);
   const push = (m: NewMsg) => setMsgs((ms) => [...ms, { ...m, id: ++seq } as Msg]);
   const brain = useBrain({
     onFiled: (entryId, titles) => push({ who: "tf", kind: "filed", entryId, titles }),
@@ -129,16 +139,19 @@ function AskPage() {
 
       {msgs.length === 0 ? (
         <section className="settle">
-          <p className="text-[18px] leading-relaxed text-ink-2">Hi {first}. Ask about your week, or just tell me what needs doing and I&apos;ll put it in the right place.</p>
-          <ul className="mt-5 space-y-2.5" aria-label="Try asking">
-            {PROMPTS.map((p, i) => (
-              <li key={p} className={`room-${PROMPT_ROOMS[i % PROMPT_ROOMS.length]}`}>
-                <button onClick={() => void ask(p)} disabled={brain.busy} className="card press flex w-full items-center gap-3 px-4 py-3.5 text-left text-[16px] font-medium text-ink">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--room-wash)] text-[var(--room)]">
-                    <Icon name="spark" size={16} />
+          <p className="text-[17px] leading-relaxed text-ink-2">Hi {first}. Ask about your week, or just tell me what needs doing. Anything I file, you can undo.</p>
+          <ul className="card mt-5 divide-y divide-crease px-1" aria-label="Try asking">
+            {PROMPTS.map((p) => (
+              <li key={p.text} className={`room-${p.room}`}>
+                <button onClick={() => (p.opens === "event" ? setAddingEvent(true) : void ask(p.text))} disabled={brain.busy} className="press flex min-h-[60px] w-full items-center gap-3 px-3 py-2.5 text-left">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--room-wash)] text-[var(--room)]">
+                    <Icon name={p.icon} size={19} />
                   </span>
-                  <span className="flex-1">{p}</span>
-                  <Icon name="chevron" size={18} className="text-ink-4" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-semibold leading-snug text-ink">{p.text}</span>
+                    <span className="block truncate text-[13px] text-ink-3">{p.sub}</span>
+                  </span>
+                  <Icon name="chevron" size={18} className="shrink-0 text-ink-4" />
                 </button>
               </li>
             ))}
@@ -184,6 +197,7 @@ function AskPage() {
       </div>
 
       {history ? <History onClose={() => setHistory(false)} undo={brain.undoEntry} /> : null}
+      {addingEvent ? <ReminderSheet onClose={() => setAddingEvent(false)} initial={{ kind: "event", remind_on: today }} /> : null}
       <ReviewSheet brain={brain} />
     </div>
   );

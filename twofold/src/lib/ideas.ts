@@ -42,3 +42,32 @@ export function pickIdeas(kind: "date" | "family", today: string, n = 3, skip: s
   const start = Number(today.replace(/-/g, "")) % Math.max(pool.length, 1);
   return [...pool.slice(start), ...pool.slice(0, start)].slice(0, n);
 }
+
+/*
+  Dinner ideas: everyday home meals with a plain ingredient list, nothing branded and no recipes invented beyond the
+  basics. "Quick" ones are for busy evenings (about 30 minutes). Adding the ingredients puts them on the shopping list,
+  where anything already there is skipped.
+*/
+export type Meal = { title: string; quick: boolean; kids: boolean; ingredients: string[] };
+
+export const MEALS: Meal[] = [
+  { title: "Sheet-pan chicken and veggies", quick: false, kids: true, ingredients: ["Chicken thighs", "Potatoes", "Broccoli", "Olive oil"] },
+  { title: "Tacos", quick: true, kids: true, ingredients: ["Ground beef", "Tortillas", "Shredded cheese", "Lettuce", "Salsa"] },
+  { title: "Spaghetti and meatballs", quick: true, kids: true, ingredients: ["Spaghetti", "Meatballs", "Marinara sauce", "Parmesan"] },
+  { title: "Breakfast for dinner", quick: true, kids: true, ingredients: ["Eggs", "Pancake mix", "Bacon", "Berries"] },
+  { title: "Stir-fry with rice", quick: true, kids: false, ingredients: ["Chicken breast", "Frozen stir-fry vegetables", "Rice", "Soy sauce"] },
+  { title: "Homemade pizza night", quick: false, kids: true, ingredients: ["Pizza dough", "Pizza sauce", "Mozzarella", "Pepperoni"] },
+  { title: "Salmon, rice and green beans", quick: true, kids: false, ingredients: ["Salmon", "Rice", "Green beans", "Lemon"] },
+  { title: "Chili", quick: false, kids: true, ingredients: ["Ground beef", "Kidney beans", "Diced tomatoes", "Onion", "Chili powder"] },
+  { title: "Grilled cheese and tomato soup", quick: true, kids: true, ingredients: ["Bread", "Cheddar", "Butter", "Tomato soup"] },
+  { title: "Burrito bowls", quick: true, kids: true, ingredients: ["Rice", "Black beans", "Chicken breast", "Salsa", "Avocados"] },
+];
+
+/** Three dinners, different each day; quick ones first on a busy evening. */
+export function pickMeals(today: string, opts: { busy: boolean; kids: boolean }, n = 3): Meal[] {
+  const pool = MEALS.filter((m) => !opts.kids || m.kids);
+  const start = Number(today.replace(/-/g, "")) % Math.max(pool.length, 1);
+  const rotated = [...pool.slice(start), ...pool.slice(0, start)];
+  const ordered = opts.busy ? [...rotated.filter((m) => m.quick), ...rotated.filter((m) => !m.quick)] : rotated;
+  return ordered.slice(0, n);
+}

@@ -19,6 +19,8 @@ export function useAddShopping() {
     if (!names.length || !list) return 0;
     let added = 0;
     const already: string[] = [];
+    // Everything this call changed, so one Undo can put it all back.
+    const undo: (() => void)[] = [];
     for (const raw of names.slice(0, 30)) {
       const name = (raw[0].toUpperCase() + raw.slice(1)).slice(0, 120);
       const aisle = aisleFor(raw) ?? "other";
@@ -28,12 +30,20 @@ export function useAddShopping() {
         already.push(same.name);
         continue;
       }
-      if (same) update("shopping_items", same, { purchased: false, purchased_at: null, purchased_by: null });
-      else insert("shopping_items", { list_id: target.id, name, aisle });
+      if (same) {
+        const patch = { purchased: false, purchased_at: null, purchased_by: null };
+        update("shopping_items", same, patch);
+        undo.push(() => update("shopping_items", { ...same, ...patch }, { purchased: same.purchased, purchased_at: same.purchased_at, purchased_by: same.purchased_by }));
+      } else {
+        const row = insert("shopping_items", { list_id: target.id, name, aisle });
+        undo.push(() => update("shopping_items", row, { deleted_at: new Date().toISOString() }));
+      }
       added++;
     }
-    if (already.length) toast({ text: `${already.join(", ")} ${already.length > 1 ? "are" : "is"} already on the list.`, tone: "ok" });
-    else if (added) toast({ text: added > 1 ? `Added ${added} things.` : `Added ${names[0][0].toUpperCase() + names[0].slice(1)}.`, tone: "ok" });
+    const action = undo.length ? { label: "Undo", run: () => undo.forEach((u) => u()) } : undefined;
+    if (already.length && added) toast({ text: `Added ${added}. ${already.join(", ")} ${already.length > 1 ? "were" : "was"} already on the list.`, tone: "ok", action });
+    else if (already.length) toast({ text: `${already.join(", ")} ${already.length > 1 ? "are" : "is"} already on the list.`, tone: "ok" });
+    else if (added) toast({ text: added > 1 ? `Added ${added} things.` : `Added ${names[0][0].toUpperCase() + names[0].slice(1)}.`, tone: "ok", action });
     return added;
   };
 }

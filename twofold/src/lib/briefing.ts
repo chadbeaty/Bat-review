@@ -22,7 +22,7 @@ export type BriefItem = {
   upkeep?: Maintenance;
 };
 
-export type Suggestion = { id: string; text: string; href?: string; capture?: string };
+export type Suggestion = { id: string; text: string; href?: string; capture?: string; icon?: "heart" | "person" | "cart" | "repeat" | "sun" | "bread" | "calendar" };
 
 export type Brief = {
   greeting: string;
@@ -31,6 +31,8 @@ export type Brief = {
   priorities: BriefItem[];
   upcoming: BriefItem[];
   suggestion: Suggestion | null;
+  /** A few things TwoFold noticed, most useful first (at most three). */
+  suggestions: Suggestion[];
   openShopping: number;
 };
 
@@ -152,10 +154,10 @@ export function buildBrief(snap: Snapshot, today: string, hour: number, me: stri
   if (soonDate) parts.push(`${soonDate.title} is ${diffDays(soonDate.date!, today) === 1 ? "tomorrow" : `in ${diffDays(soonDate.date!, today)} days`}.`);
   if (openShopping) parts.push(`${words(openShopping)} thing${openShopping === 1 ? " is" : "s are"} on the shopping list.`);
 
-  return { greeting: greetingFor(hour), summary: parts.join(" "), today: todayItems, priorities, upcoming, suggestion: suggest(snap, today, me, upcoming), openShopping };
+  return { greeting: greetingFor(hour), summary: parts.join(" "), today: todayItems, priorities, upcoming, suggestion: suggest(snap, today, me, upcoming), suggestions: suggestAll(snap, today, upcoming, hour), openShopping };
 }
 
-function suggest(snap: Snapshot, today: string, me: string, upcoming: BriefItem[]): Suggestion | null {
+function candidates(snap: Snapshot, today: string, upcoming: BriefItem[]): Suggestion[] {
   const open = snap.tasks.filter((t) => t.status === "open");
   const out: Suggestion[] = [];
 
@@ -163,26 +165,43 @@ function suggest(snap: Snapshot, today: string, me: string, upcoming: BriefItem[
   if (bday) {
     const person = bday.reminder!.related_person ?? bday.title.replace(/'s birthday$/i, "");
     const planned = open.some((t) => t.related_person === person || new RegExp(`\\b${person}\\b`, "i").test(t.title) && /gift|present|party|cake/i.test(t.title));
-    if (!planned) out.push({ id: `bday:${bday.reminder!.id}`, text: `${bday.title} is ${diffDays(bday.date!, today)} days away and there's no gift plan yet.`, capture: `Get a present for ${person} by ${bday.date}` });
+    if (!planned) out.push({ id: `bday:${bday.reminder!.id}`, icon: "heart", text: `${bday.title} is ${diffDays(bday.date!, today)} days away and there's no gift plan yet.`, capture: `Get a present for ${person} by ${bday.date}` });
   }
 
   const soonUnassigned = open.filter((t) => !t.assignee_id && t.due_date && diffDays(t.due_date, today) <= 3);
-  if (soonUnassigned.length >= 2) out.push({ id: "unassigned", text: `${words(soonUnassigned.length)} tasks due in the next few days don't have an owner. Worth splitting them up?`, href: "/our-home?view=open" });
+  if (soonUnassigned.length >= 2) out.push({ id: "unassigned", icon: "person", text: `${words(soonUnassigned.length)} tasks due in the next few days don't have an owner. Worth splitting them up?`, href: "/our-home?view=open" });
 
   const groceries = snap.items.filter((i) => !i.purchased).length;
-  if (groceries >= 8) out.push({ id: "shopping", text: `The list is up to ${groceries} things. One trip this week would clear it.`, href: "/our-home?tab=shopping" });
+  if (groceries >= 8) out.push({ id: "shopping", icon: "cart", text: `The list is up to ${groceries} things. One trip this week would clear it.`, href: "/our-home?tab=shopping" });
 
   const ideas = snap.notes.filter((n) => n.kind === "date_idea" && n.status === "open");
   const dateSoon = upcoming.some((i) => /date/i.test(i.title));
-  if (ideas.length && !dateSoon) out.push({ id: "date", text: `You've saved ${ideas.length === 1 ? "a date idea" : `${ideas.length} date ideas`}. Pick one and put it on the calendar?`, href: "/us" });
+  if (ideas.length && !dateSoon) out.push({ id: "date", icon: "heart", text: `You've saved ${ideas.length === 1 ? "a date idea" : `${ideas.length} date ideas`}. Pick one and put it on the calendar?`, href: "/us" });
 
   const restock = snap.items.filter((i) => i.recurring && i.purchased).length;
-  if (restock >= 3) out.push({ id: "restock", text: `${words(restock)} of your usual items were checked off. Add them back for the next trip?`, href: "/our-home?tab=shopping" });
+  if (restock >= 3) out.push({ id: "restock", icon: "repeat", text: `${words(restock)} of your usual items were checked off. Add them back for the next trip?`, href: "/brain?q=Make%20a%20shopping%20list" });
+  return out;
+}
 
+function suggest(snap: Snapshot, today: string, me: string, upcoming: BriefItem[]): Suggestion | null {
+  const out = candidates(snap, today, upcoming);
   if (!out.length) return null;
   // One suggestion at a time, and a different one on different days so it never nags.
   const day = Number(today.replace(/-/g, "")) + me.length;
   return out[day % out.length];
+}
+
+/**
+  Up to three suggestions for Today, in a fixed order of usefulness, plus two that depend on the clock: dinner in the
+  afternoon, and the weekend from Thursday on. Every one goes somewhere real (a screen, an answer in Ask, or a task
+  shown back for a yes); none of them does anything by itself.
+*/
+function suggestAll(snap: Snapshot, today: string, upcoming: BriefItem[], hour: number): Suggestion[] {
+  const out = candidates(snap, today, upcoming);
+  const wd = new Date(`${today}T12:00:00Z`).getUTCDay();
+  if (hour >= 14 && hour < 19) out.push({ id: "dinner", icon: "bread", text: "Not sure what's for dinner? A few easy ideas, and the shopping list in one tap.", href: "/brain?q=What%20should%20we%20have%20for%20dinner%3F" });
+  if (wd === 4 || wd === 5 || (wd === 6 && hour < 12)) out.push({ id: "weekend", icon: "sun", text: "The weekend's coming. See what's on and find a free afternoon.", href: "/brain?q=Plan%20our%20weekend" });
+  return out.slice(0, 3);
 }
 
 /** A neutral view of who's holding what. Counts, never a score: one task can be much bigger than another. */

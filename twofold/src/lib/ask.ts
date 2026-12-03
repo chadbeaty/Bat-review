@@ -1,6 +1,6 @@
 import { calendarBetween, freeEvenings, type CalItem } from "./calendar";
 import { addDays, dayInSentence, upcomingOccurrence, weekdayOf, type IsoDate } from "./dates";
-import { artFor, pickIdeas, type ArtKind } from "./ideas";
+import { artFor, pickIdeas, pickMeals, type ArtKind, type Meal } from "./ideas";
 import type { Reminder, Snapshot, Task } from "./data/types";
 
 /*
@@ -14,7 +14,7 @@ export type AskIdea = { title: string; art: ArtKind; saved: boolean; id?: string
 export type AskDay = { date: IsoDate; items: CalItem[] };
 
 export type AskAnswer = {
-  intent: "week" | "weekend" | "today" | "tomorrow" | "errands" | "idea" | "shopping" | "bills";
+  intent: "week" | "weekend" | "today" | "tomorrow" | "errands" | "idea" | "shopping" | "bills" | "dinner" | "organize" | "makelist";
   lead: string;
   days?: AskDay[];
   free?: IsoDate[];
@@ -22,6 +22,12 @@ export type AskAnswer = {
   tasks?: Task[];
   shopping?: { count: number; names: string[] };
   bills?: { reminder: Reminder; on: IsoDate }[];
+  /** Dinner ideas, each with what's still needed from the store. */
+  meals?: { meal: Meal; missing: string[] }[];
+  /** Usual items that were checked off and can go back on the list. */
+  restock?: string[];
+  /** Offer the Plan the week screen. */
+  plan?: boolean;
 };
 
 const MONEY = new Set(["bill", "deadline", "renewal"]);
@@ -54,12 +60,17 @@ const COMMAND = /^(?:(?:hey|hi|ok|okay)\b[\s,]*)?(?:twofold\b[\s,]*)?(?:please\s
 export function detectIntent(text: string): AskAnswer["intent"] | null {
   const t = text.trim().toLowerCase().replace(/[’']/g, "'");
   if (!t) return null;
+  // Asked as plain requests rather than questions (these are the suggested prompts on the Ask screen).
+  if (/^(?:let's |help me |help us |can you |please )?plan (?:our|the|this) weekend\b/.test(t)) return "weekend";
+  if (/\bmake (?:a|the|our|me a|us a) (?:shopping|grocery) list\b/.test(t)) return "makelist";
+  if (/\borgani[sz]e (?:the|our|this|my) week\b|\bplan (?:the|our|this) week\b/.test(t)) return "organize";
   // "Can you add chicken to the shopping list?" is a job to do, not a question about the list.
   if (COMMAND.test(t)) return null;
   const question = /\?$/.test(t) || /^(what|what's|whats|when|where|how|any|anything|do we|is there|are there|show|find|suggest|help|give|recommend|tell me|ideas?)\b/.test(t);
   // "Plan a date night next Friday" is something to put on the calendar, not a question.
   if (/\b(date|night out|evening)\b/.test(t) && /\b(idea|ideas|find|suggest|recommend|what should|something to do)\b/.test(t)) return "idea";
   if (!question) return null;
+  if ((/\b(dinner|supper)\b/.test(t) && /\b(what|ideas?|suggest|should we|make|cook|eat|have)\b/.test(t)) || /\bwhat (?:should|can) we (?:eat|cook|make) tonight\b/.test(t)) return "dinner";
   if (/\berrand/.test(t)) return "errands";
   if (/\bweekend\b/.test(t)) return "weekend";
   if (/\b(shopping|grocer|the list|buy)\b/.test(t)) return "shopping";
@@ -107,6 +118,37 @@ export function answer(snap: Snapshot, text: string, today: IsoDate): AskAnswer 
     const free = freeEvenings(calendarBetween(snap, today, addDays(today, 13)), today, 14).slice(0, 3);
     const lead = free.length ? `Here are a few ideas. You're both free ${dayInSentence(free[0], today)} evening.` : "Here are a few ideas.";
     return { intent, lead, ideas, free };
+  }
+
+  if (intent === "dinner") {
+    // A busy evening (something on after 5) gets the quick ones first.
+    const tonight = calendarBetween(snap, today, today, { tasks: false, upkeep: false }).filter((i) => i.start && i.start >= "16:30");
+    const kids = snap.people.some((p) => p.kind === "child" && !p.deleted_at);
+    const onList = new Set(snap.items.filter((i) => !i.deleted_at && !i.purchased).map((i) => i.name.trim().toLowerCase()));
+    const meals = pickMeals(today, { busy: tonight.length > 0, kids }).map((meal) => ({ meal, missing: meal.ingredients.filter((x) => !onList.has(x.toLowerCase())) }));
+    const lead = tonight.length ? `You've got ${tonight[0].title} tonight, so here are quick ones first.` : "A few easy ideas. Tap one to put what you need on the shopping list.";
+    return { intent, lead, meals };
+  }
+
+  if (intent === "organize") {
+    const items = calendarBetween(snap, today, addDays(today, 6), { tasks: false, upkeep: false });
+    const open = snap.tasks.filter((t) => !t.deleted_at && t.status === "open");
+    const overdue = open.filter((t) => t.due_date && t.due_date < today);
+    const unowned = open.filter((t) => !t.assignee_id && t.due_date && t.due_date >= today && t.due_date <= addDays(today, 6));
+    const tasks = [...overdue, ...unowned].slice(0, 6);
+    const bits = [`${count(items.length, "thing")} on the calendar this week`];
+    if (overdue.length) bits.push(`${count(overdue.length, "to-do")} past due`);
+    if (unowned.length) bits.push(`${count(unowned.length, "to-do")} with no owner yet`);
+    const lead = `${bits.join(", ")}.${tasks.length ? " Tap one to give it an owner or a date." : " Nothing needs sorting out."}`;
+    return { intent, lead, days: groupByDay(items, today, 7), tasks, plan: true };
+  }
+
+  if (intent === "makelist") {
+    const shop = openShopping(snap);
+    const onList = new Set(snap.items.filter((i) => !i.deleted_at && !i.purchased).map((i) => i.name.trim().toLowerCase()));
+    const restock = [...new Set(snap.items.filter((i) => !i.deleted_at && i.recurring && i.purchased && !onList.has(i.name.trim().toLowerCase())).map((i) => i.name))].slice(0, 12);
+    const lead = restock.length ? `${count(shop.count, "thing")} on the list now. You usually get ${restock.length === 1 ? "one more thing" : `${restock.length} more`} too:` : shop.count ? `${count(shop.count, "thing")} on the list. Tell me what else to add, like "milk, eggs and bread".` : `The list is empty. Tell me what you need, like "milk, eggs and bread".`;
+    return { intent, lead, shopping: shop, restock };
   }
 
   if (intent === "errands") {

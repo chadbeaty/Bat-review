@@ -14,14 +14,15 @@ import { useAddShopping } from "@/components/shopping";
 import { UpkeepSheet } from "@/components/upkeep";
 import { Check, InkMark, Sheet, useToast } from "@/components/ui";
 import { detectIntent } from "@/lib/ask";
-import { buildBrief, type BriefItem } from "@/lib/briefing";
+import { buildBrief, type BriefItem, type Suggestion } from "@/lib/briefing";
 import { dayInSentence, formatLongDate, formatTime } from "@/lib/dates";
 import { completeMaintenance, completeReminder, completeTask } from "@/lib/data/ops";
 import type { Task } from "@/lib/data/types";
 
 /*
-  Today: the flagship screen. A warm hello, the few things that matter today as one card you can check off, four big
-  doors (add, shopping, calendar, ask), what's next, and the box for telling TwoFold anything.
+  Today: the family command centre. A warm hello and the day in a sentence, the few things that matter today as one
+  card you can check off (with Add right there), what's coming up, up to three things TwoFold noticed, and the box for
+  telling TwoFold anything. The tab bar already covers Calendar, Lists and Ask, so there are no shortcut buttons.
 */
 
 const MAX_TODAY = 4;
@@ -100,28 +101,6 @@ function DoneLine({ task }: { task: Task }) {
   );
 }
 
-function Door({ icon, label, onClick, href, badge, room }: { icon: IconName; label: string; onClick?: () => void; href?: string; badge?: number; room: string }) {
-  const inner = (
-    <>
-      <span className="relative grid h-[62px] w-[62px] place-items-center rounded-[22px] bg-[var(--room-wash)] text-[var(--room)]">
-        <Icon name={icon} size={25} strokeWidth={2} />
-        {badge ? <span className="absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-[var(--room)] px-1.5 text-[12px] font-bold text-paper ring-2 ring-linen tabular">{badge}</span> : null}
-      </span>
-      <span className="text-[13.5px] font-semibold text-ink-2">{label}</span>
-    </>
-  );
-  const cls = `room-${room} press flex flex-col items-center gap-2`;
-  return href ? (
-    <Link href={href} className={cls}>
-      {inner}
-    </Link>
-  ) : (
-    <button onClick={onClick} className={cls}>
-      {inner}
-    </button>
-  );
-}
-
 type AddKind = "task" | "event" | "idea" | null;
 
 function AddSheet({ onClose, onPick }: { onClose: () => void; onPick: (k: Exclude<AddKind, null>) => void }) {
@@ -188,6 +167,45 @@ function NextCard({ item }: { item: BriefItem }) {
   );
 }
 
+/** What TwoFold noticed: at most three, each going somewhere real. A task idea is shown back for a yes first. */
+function Noticed({ items, onCapture }: { items: Suggestion[]; onCapture: (text: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <section className="settle mb-7" aria-labelledby="noticed-h">
+      <h2 id="noticed-h" className="t-section mb-3 text-ink">
+        TwoFold noticed
+      </h2>
+      <ul className="card divide-y divide-crease px-1" data-testid="suggestions">
+        {items.map((s) => {
+          const inner = (
+            <>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ochre-wash text-ochre">
+                <Icon name={(s.icon ?? "spark") as IconName} size={19} />
+              </span>
+              <span className="min-w-0 flex-1 text-[15.5px] leading-snug text-ink">{s.text}</span>
+              <Icon name={s.capture ? "plus" : "chevron"} size={18} className="shrink-0 text-ink-4" />
+            </>
+          );
+          const cls = "press flex min-h-[60px] w-full items-center gap-3 px-3 py-3 text-left";
+          return (
+            <li key={s.id}>
+              {s.href ? (
+                <Link href={s.href} className={cls}>
+                  {inner}
+                </Link>
+              ) : (
+                <button className={cls} onClick={() => s.capture && onCapture(s.capture)} aria-label={`${s.text} Add a to-do for it`}>
+                  {inner}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export default function HomePage() {
   const { snap, today, hour, me, partner } = useHousehold();
   const router = useRouter();
@@ -224,12 +242,19 @@ export default function HomePage() {
         <DailyBrief compact />
       </section>
 
-      <section className="card folded settle mb-7 px-4 pt-4 pb-2 sm:px-5" aria-labelledby="together-h">
-        <div className="flex items-center justify-between">
-          <h2 id="together-h" className="text-[19px] font-bold text-ink">
+      <section className="card folded settle mb-7 px-4 pt-3 pb-2 sm:px-5" aria-labelledby="together-h">
+        {/* Room on the right for the folded corner. */}
+        <div className="flex items-center justify-between pr-6">
+          <h2 id="together-h" className="t-section text-ink">
             Today, together
           </h2>
-          {doneToday.length ? <span className="pop rounded-full bg-fern-wash px-2.5 py-1 text-[13px] font-semibold text-fern tabular">{doneToday.length} done</span> : null}
+          <div className="flex items-center gap-2">
+            {doneToday.length ? <span className="pop rounded-full bg-fern-wash px-2.5 py-1 text-[13px] font-semibold text-fern tabular">{doneToday.length} done</span> : null}
+            <button onClick={() => setAdding(true)} className="press inline-flex h-11 items-center gap-1 rounded-full bg-ink pl-3 pr-4 text-[14.5px] font-semibold text-paper">
+              <Icon name="plus" size={17} strokeWidth={2.2} />
+              Add
+            </button>
+          </div>
         </div>
         {total ? (
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper-2" aria-hidden>
@@ -264,17 +289,10 @@ export default function HomePage() {
         ) : null}
       </section>
 
-      <nav className="settle mb-8 grid grid-cols-4 gap-2" aria-label="Quick actions">
-        <Door room="today" icon="plus" label="Add" onClick={() => setAdding(true)} />
-        <Door room="lists" icon="cart" label="Shopping" href="/our-home?tab=shopping" badge={brief.openShopping} />
-        <Door room="calendar" icon="calendar" label="Calendar" href="/our-time" />
-        <Door room="us" icon="spark" label="Ask" href="/brain" />
-      </nav>
-
       {brief.upcoming.length ? (
-        <section className="mb-8" aria-labelledby="next-h">
+        <section className="mb-7" aria-labelledby="next-h">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 id="next-h" className="text-[19px] font-bold text-ink">
+            <h2 id="next-h" className="t-section text-ink">
               Coming up
             </h2>
             <Link href="/our-time" className="text-[14px] font-semibold text-fern">
@@ -288,6 +306,8 @@ export default function HomePage() {
           </ul>
         </section>
       ) : null}
+
+      <Noticed items={brief.suggestions} onCapture={(t) => void brain.capture(t)} />
 
       <section className="mb-4">
         <AskBox

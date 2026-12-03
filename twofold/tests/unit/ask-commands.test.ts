@@ -33,3 +33,23 @@ describe("asking TwoFold to add to the list", () => {
     expect(detectIntent("What's coming up this week?")).toBe("week");
   });
 });
+
+/* Milestone 2 (2026-12-03): the suggested prompts on Ask each get a real answer, and filing still wins for commands. */
+describe("suggested prompts", () => {
+  test.each([
+    ["Plan our weekend", "weekend"],
+    ["What should we have for dinner?", "dinner"],
+    ["Any dinner ideas?", "dinner"],
+    ["Help me organize the week", "organize"],
+    ["Make a shopping list", "makelist"],
+  ])("%s", (text, intent) => {
+    expect(detectIntent(text)).toBe(intent);
+  });
+
+  test("things to file are not mistaken for questions", () => {
+    expect(detectIntent("Dinner at Mom's Sunday at 6")).toBeNull();
+    expect(detectIntent("Add something to our calendar")).toBeNull();
+    expect(detectIntent("Plan a date night next Friday")).toBeNull();
+    expect(detectIntent("Help me organize our errands")).toBe("errands");
+  });
+});

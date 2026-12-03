@@ -8,7 +8,9 @@ import { Art } from "./Art";
 import { Icon } from "./Icon";
 import { useHousehold } from "./household";
 import { ReminderRow, ReminderSheet, TaskRow } from "./items";
+import { useAddShopping } from "./shopping";
 import { useToast } from "./ui";
+import type { Meal } from "@/lib/ideas";
 
 /*
   The one box for telling TwoFold anything, everywhere in the app: type it or say it. Questions get answered as cards
@@ -244,6 +246,67 @@ export function FreeEvenings({ dates, title = "Free evenings" }: { dates: IsoDat
   );
 }
 
+/** True once every name is on the shopping list and not yet bought. */
+function useOnList(names: string[]) {
+  const { snap } = useHousehold();
+  const open = new Set(snap.items.filter((i) => !i.deleted_at && !i.purchased).map((i) => i.name.trim().toLowerCase()));
+  return names.every((n) => open.has(n.toLowerCase()));
+}
+
+/** A dinner idea: what it is, what you still need, and one tap to put that on the shopping list. */
+function MealCard({ meal, missing }: { meal: Meal; missing: string[] }) {
+  const add = useAddShopping();
+  const covered = useOnList(meal.ingredients);
+  return (
+    <li className="card flex w-[248px] shrink-0 snap-start flex-col overflow-hidden" data-testid="meal-card">
+      <Art kind="cook" className="block aspect-[16/9] w-full" />
+      <div className="flex flex-1 flex-col px-4 pt-3 pb-4">
+        <p className="text-[16.5px] font-semibold leading-snug text-ink">{meal.title}</p>
+        <p className="mt-0.5 text-[13px] text-ink-3">{meal.quick ? "About 30 minutes" : "Takes a little longer"}</p>
+        <p className="mt-2 line-clamp-2 text-[13.5px] leading-snug text-ink-2">{meal.ingredients.join(", ")}</p>
+        <div className="mt-auto pt-3">
+          {covered ? (
+            <p className="inline-flex h-10 items-center gap-1.5 text-[14px] font-semibold text-fern">
+              <Icon name="check" size={16} strokeWidth={2.4} /> All on the list
+            </p>
+          ) : (
+            <button onClick={() => add(missing.join(", "))} className="press inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-ink px-3 text-[14px] font-semibold text-paper">
+              <Icon name="cart" size={16} /> Add {missing.length === meal.ingredients.length ? "ingredients" : `the ${missing.length} we need`}
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Usual items that ran out: add them back one at a time, or all at once. */
+function Restock({ names }: { names: string[] }) {
+  const add = useAddShopping();
+  const { snap } = useHousehold();
+  const open = new Set(snap.items.filter((i) => !i.deleted_at && !i.purchased).map((i) => i.name.trim().toLowerCase()));
+  const left = names.filter((n) => !open.has(n.toLowerCase()));
+  return (
+    <div className="card px-4 py-3.5" data-testid="ask-restock">
+      <div className="flex flex-wrap gap-2">
+        {names.map((n) => {
+          const on = !left.includes(n);
+          return (
+            <button key={n} disabled={on} onClick={() => add(n)} aria-label={on ? `${n} is on the list` : `Add ${n}`} className={`press inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold ${on ? "bg-fern-wash text-fern" : "border border-crease-2 bg-paper text-ink-2 hover:border-ink-4"}`}>
+              <Icon name={on ? "check" : "plus"} size={15} strokeWidth={2.2} /> {n}
+            </button>
+          );
+        })}
+      </div>
+      {left.length > 1 ? (
+        <button onClick={() => add(left.join(", "))} className="press mt-3 inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-5 text-[14.5px] font-semibold text-paper">
+          Add all {left.length}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function AnswerCards({ answer }: { answer: AskAnswer }) {
   const { today } = useHousehold();
   return (
@@ -305,6 +368,19 @@ export function AnswerCards({ answer }: { answer: AskAnswer }) {
             ))}
           </ul>
         </div>
+      ) : null}
+      {answer.meals?.length ? (
+        <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Dinner ideas">
+          {answer.meals.map((m) => (
+            <MealCard key={m.meal.title} meal={m.meal} missing={m.missing} />
+          ))}
+        </ul>
+      ) : null}
+      {answer.restock?.length ? <Restock names={answer.restock} /> : null}
+      {answer.plan ? (
+        <Link href="/our-time/plan" className="press inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-5 text-[14.5px] font-semibold text-paper">
+          <Icon name="calendar" size={17} /> Plan the week together
+        </Link>
       ) : null}
     </div>
   );
