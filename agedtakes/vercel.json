@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- .",
   "crons": [
     { "path": "/api/cron/monitor", "schedule": "17 6 * * *" },
     { "path": "/api/cron/research", "schedule": "41 7 * * *" },

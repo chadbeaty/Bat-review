@@ -1,0 +1,521 @@
+@import "tailwindcss";
+
+/*
+  TwoFold design tokens. Concept: "the fridge door, kept tidy". A young family's real command centre is the fridge:
+  the week's schedule, the preschool art, a coloured note for every job, all held up with tape and magnets. Each part
+  of TwoFold is its own colour of paper on warm cream (Today butter, Calendar sage, Kids coral, Lists cornflower, Us
+  rose), every screen opens on a taped-up slip with a doodle drawn like a kid drew it, and the ink is warm brown-black,
+  never grey. Each partner keeps their own ink (sage, clay). The fold survives on the Today card.
+  Type: Figtree (round, very legible at phone sizes) for everything you read and tap; Newsreader, sparingly, for the
+  greeting and screen titles.
+*/
+
+@theme {
+  --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, sans-serif;
+
+  --color-linen: #faf2e6;
+  --color-paper: #fffbf4;
+  --color-paper-2: #f6ecdd;
+  --color-crease: #efe3d1;
+  --color-crease-2: #e2d1ba;
+  --color-ink: #2b241f;
+  --color-ink-2: #574a40;
+  --color-ink-3: #8a7a6b;
+  --color-ink-4: #b5a593;
+
+  /* The rooms: each screen's paper (wash), its doodle colour (mid) and its ink (deep). */
+  --color-butter: #b5761a;
+  --color-butter-mid: #f3c55a;
+  --color-butter-wash: #fcefc9;
+  --color-sage-mid: #a9c4a5;
+  --color-coral: #c0533c;
+  --color-coral-mid: #f2a089;
+  --color-coral-wash: #fbe1d6;
+  --color-sky: #3c6690;
+  --color-sky-mid: #a8c4e0;
+  --color-sky-wash: #e1ebf5;
+  --color-rose-mid: #e8a5ae;
+
+  --color-fern: #3d5f4c;
+  --color-fern-2: #7d9a87;
+  --color-fern-wash: #e1ecdc;
+  --color-walnut: #8a6750;
+  --color-walnut-wash: #f2e8dd;
+  --color-slate: #586873;
+  --color-slate-wash: #e7eaea;
+  --color-rose: #a34a5a;
+  --color-rose-wash: #f8e0e2;
+  --color-ochre: #a3772b;
+  --color-ochre-wash: #f6ecd8;
+  --color-alert: #a2493a;
+  --color-alert-wash: #f7e3de;
+  --color-sand: #e9dfcf;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --shadow-card: 0 1.5px 0 var(--color-crease-2);
+  --shadow-lift: 0 2px 4px rgba(70, 55, 30, 0.05), 0 16px 36px -18px rgba(60, 45, 25, 0.3);
+  --shadow-sheet: 0 -20px 60px -20px rgba(35, 36, 31, 0.3);
+
+  --ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/*
+  The system (2026-12-03, "fridge door, kept tidy" v2). One rhythm for every screen:
+  - Spacing: 4 / 8 / 12 / 16 / 20 / 24 / 32. Screen gutter 16px on phones. Sections are 24px apart.
+  - Radii: 10 small (chips' insides, tiles), 14 fields, 20 cards, 28 sheets. Pills are fully round.
+  - Touch: nothing tappable under 44px tall.
+  - Type: .t-title (screen title, serif), .t-section (section heading), body 16, .t-meta 13. Two weights in the UI:
+    500 for text, 600/700 for headings and buttons. Nothing else.
+  - Colour: warm ink on cream. Each screen gets one accent (its room); everything else is ink, paper and crease.
+*/
+:root {
+  --nav-h: 68px;
+  --head-h: 56px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--color-linen);
+  /* Nothing on a phone should ever scroll sideways by accident. */
+  overflow-x: clip;
+}
+
+body {
+  overflow-x: clip;
+}
+
+/* Type scale */
+.t-title {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 640px) {
+  .t-title {
+    font-size: 38px;
+  }
+}
+.t-section {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.t-meta {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-ink-3);
+}
+
+/* A row that scrolls sideways shows a soft fade at the edge, so it's obvious there's more. */
+.scroll-fade {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+.scroll-fade.at-end {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+body {
+  background-color: var(--color-linen);
+  /* A faint paper tooth, so the cream reads as paper rather than a flat screen colour. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Form fields in a row give way to the buttons beside them instead of pushing the page wider. */
+input,
+select,
+textarea {
+  min-width: 0;
+}
+
+::selection {
+  background: var(--color-fern-wash);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-fern);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Kept for older markup: the body carries the paper tooth now. */
+.grain {
+}
+
+/* Rooms: set --room (ink), --room-mid (doodle) and --room-wash (paper) for everything inside. */
+.room-today {
+  --room: var(--color-butter);
+  --room-mid: var(--color-butter-mid);
+  --room-wash: var(--color-butter-wash);
+}
+.room-calendar {
+  --room: var(--color-fern);
+  --room-mid: var(--color-sage-mid);
+  --room-wash: var(--color-fern-wash);
+}
+.room-kids {
+  --room: var(--color-coral);
+  --room-mid: var(--color-coral-mid);
+  --room-wash: var(--color-coral-wash);
+}
+.room-lists {
+  --room: var(--color-sky);
+  --room-mid: var(--color-sky-mid);
+  --room-wash: var(--color-sky-wash);
+}
+.room-us {
+  --room: var(--color-rose);
+  --room-mid: var(--color-rose-mid);
+  --room-wash: var(--color-rose-wash);
+}
+.room-ask {
+  --room: var(--color-walnut);
+  --room-mid: #d9b99a;
+  --room-wash: var(--color-walnut-wash);
+}
+
+/* The slip each screen opens on: a sheet of the room's paper, taped to the door. */
+.slip {
+  position: relative;
+  background: var(--room-wash);
+  border-radius: 22px 22px 22px 8px;
+}
+.slip::before {
+  /* the tape */
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 26px;
+  width: 64px;
+  height: 20px;
+  transform: rotate(-4deg);
+  background: color-mix(in srgb, var(--room-mid) 55%, rgba(255, 252, 245, 0.7));
+  opacity: 0.9;
+  clip-path: polygon(3% 0, 97% 4%, 100% 30%, 96% 55%, 100% 80%, 97% 100%, 4% 96%, 0 70%, 4% 45%, 0 18%);
+}
+
+/* A hand-drawn underline in the room's colour, for the word that matters (a name). */
+.scribble-room {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  white-space: nowrap;
+}
+.scribble-room::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.06em;
+  height: 0.3em;
+  background: var(--room-mid);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c18-4 36-5 56-3s40 1 60-3' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c18-4 36-5 56-3s40 1 60-3' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  z-index: -1;
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.doodle-in {
+  animation: settle 0.5s var(--ease-spring) 0.1s backwards;
+}
+.doodle-sway {
+  transform-origin: 50% 90%;
+  animation: wiggle 5s ease-in-out infinite;
+}
+
+/* A soft divider. */
+.crease {
+  height: 1px;
+  background: var(--color-crease);
+}
+.crease-v {
+  width: 1px;
+  background: var(--color-crease);
+}
+
+/* The one card. A sheet of paper resting on the cream: a hairline and a crisp bottom edge, no blur. */
+.sheet,
+.card {
+  background: var(--color-paper);
+  border: 1px solid var(--color-crease);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* The folded corner: the Today card's signature. */
+.folded {
+  position: relative;
+}
+.folded::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 30px;
+  height: 30px;
+  border-top-right-radius: var(--radius-lg);
+  background: linear-gradient(225deg, var(--color-linen) 0 50%, var(--color-sand) 50% 100%);
+  box-shadow: -2px 2px 4px -2px rgba(70, 55, 30, 0.18);
+  border-bottom-left-radius: 6px;
+}
+
+.display {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+.eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-3);
+}
+
+/* Buttons and rows give a little when pressed. */
+.press {
+  transition: transform 0.16s var(--ease-fold), background-color 0.15s, box-shadow 0.15s;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Motion: things settle like paper, quickly. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.settle {
+  animation: settle 0.32s var(--ease-fold) backwards;
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-8deg) translateY(18px);
+    transform-origin: top center;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.unfold {
+  animation: unfold 0.42s var(--ease-fold) both;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 0.36s var(--ease-fold) both;
+}
+
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.fadein {
+  animation: fadein 0.2s ease-out both;
+}
+
+/* Switching tabs: the new screen fades in. Opacity only: a transform here would knock pinned things (the Ask box)
+   out of place while it runs. Short enough to never feel like waiting. */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.screen-in {
+  animation: screen-in 0.22s var(--ease-fold) backwards;
+}
+
+@keyframes tick {
+  0% {
+    stroke-dashoffset: 16;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+.tick path {
+  stroke-dasharray: 16;
+  animation: tick 0.28s var(--ease-fold) both;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pop {
+  animation: pop 0.34s var(--ease-spring) both;
+}
+
+@keyframes done-out {
+  0% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+.done-out {
+  animation: done-out 0.9s ease-out both;
+}
+
+/* Lists arrive one after another. */
+.stagger > * {
+  animation: settle 0.36s var(--ease-fold) backwards;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+.stagger > *:nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: 200px 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--color-paper-2) 0, var(--color-crease) 50%, var(--color-paper-2) 100%);
+  background-size: 400px 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+/* Its default corner sits under the utilities, so rounded-full and friends still win. */
+@layer base {
+  .skeleton {
+    border-radius: var(--radius-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Form controls share one quiet style. */
+.field {
+  width: 100%;
+  background: var(--color-paper);
+  border: 1px solid var(--color-crease-2);
+  border-radius: var(--radius-md);
+  padding: 0.8rem 0.95rem;
+  font-size: 16px; /* 16px stops iOS zooming into inputs */
+  color: var(--color-ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field::placeholder {
+  color: var(--color-ink-4);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--color-fern-2);
+  box-shadow: 0 0 0 4px var(--color-fern-wash);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Ruled writing lines (landing page and onboarding). */
+.ruled {
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--color-crease-2) calc(100% - 1px));
+  background-size: 100% 2.1rem;
+  line-height: 2.1rem;
+}
