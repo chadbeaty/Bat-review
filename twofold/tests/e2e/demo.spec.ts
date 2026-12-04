@@ -331,6 +331,60 @@ test("a phone that blocks the microphone gets told what to do instead of nothing
   await expect(page.getByRole("alert").filter({ hasText: "mic on your keyboard" })).toBeVisible();
 });
 
+/** A pretend microphone: a second of quiet, a second and a half of "talking", then quiet. */
+async function fakeMic(page: Page, transcript: string) {
+  await page.addInitScript(() => {
+    (navigator.mediaDevices as unknown as { getUserMedia: () => Promise<MediaStream> }).getUserMedia = async () => {
+      const ctx = new AudioContext();
+      await ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.setValueAtTime(0.6, now + 1);
+      gain.gain.setValueAtTime(0, now + 2.5);
+      const out = ctx.createMediaStreamDestination();
+      osc.connect(gain).connect(out);
+      osc.start();
+      return out.stream;
+    };
+  });
+  const sent: number[] = [];
+  await page.route("/api/transcribe", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { available: true } });
+    sent.push(route.request().postDataBuffer()?.length ?? 0);
+    return route.fulfill({ json: { text: transcript } });
+  });
+  return sent;
+}
+
+test("with speech-to-text on the server, voice records, stops when you pause, and files what you said", async ({ page }) => {
+  const sent = await fakeMic(page, "Add chicken and beef to the shopping list");
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  await expect(page.locator('[data-voice="record"]')).toBeVisible();
+  await page.getByRole("button", { name: "Say it instead" }).click();
+  await expect(page.getByRole("button", { name: "Stop listening" })).toBeVisible();
+  // Nobody taps anything: the pause after "talking" ends the recording and it's written out and sent.
+  const shown = page.getByTestId("ask-filed").or(page.getByRole("dialog", { name: /what I heard/i }));
+  await expect(shown).toBeVisible({ timeout: 15_000 });
+  await expect(shown.getByText("Chicken").first()).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toBeGreaterThan(800);
+});
+
+test("with speech-to-text on the server, a blocked microphone says what to do", async ({ page }) => {
+  await page.addInitScript(() => {
+    (navigator.mediaDevices as unknown as { getUserMedia: () => Promise<MediaStream> }).getUserMedia = () => Promise.reject(Object.assign(new Error("no"), { name: "NotAllowedError" }));
+  });
+  await page.route("/api/transcribe", (route) => route.fulfill({ json: { available: true } }));
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  await expect(page.locator('[data-voice="record"]')).toBeVisible();
+  await page.getByRole("button", { name: "Say it instead" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "mic on your keyboard" })).toBeVisible();
+});
+
 test("the site lets TwoFold use the microphone (a blocked mic made voice hear nothing)", async ({ page }) => {
   const res = await page.goto("/brain");
   const policy = res?.headers()["permissions-policy"] ?? "";

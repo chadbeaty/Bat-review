@@ -5,6 +5,7 @@ import type { AskAnswer, AskIdea } from "@/lib/ask";
 import type { CalItem } from "@/lib/calendar";
 import { addDays, formatDay, formatTime, weekdayOf, type IsoDate } from "@/lib/dates";
 import { DICTATION_MESSAGES, startDictation, type RecognitionCtor } from "@/lib/dictation";
+import { canRecord, startRecording, transcribe, transcriptionAvailable } from "@/lib/recorder";
 import { Art } from "./Art";
 import { Icon } from "./Icon";
 import { useHousehold } from "./household";
@@ -26,36 +27,84 @@ function getRecognition(): RecognitionCtor | null {
 
 const noop = () => () => undefined;
 
+const RECORD_MESSAGES = {
+  blocked: "Your phone isn't letting TwoFold use the microphone. Allow it in Settings, or tap the box and use the mic on your keyboard.",
+  unsupported: "This phone can't record here. Tap the box and use the mic on your keyboard.",
+  failed: "Couldn't write that out. Try again, or type it.",
+};
+
 /**
-  Talk instead of type, where the phone's browser supports it. Words appear in the box as you speak, and what was
-  said is sent as soon as you pause (saying something and then having to find Send felt like nothing happened).
-  The listening itself lives in lib/dictation (it copes with iPhone ending early and repeating itself).
+  Talk instead of type. Two ways, picked when you tap the mic:
+  - Record and write out (lib/recorder + /api/transcribe), when the server has a speech-to-text key. Works in iPhone
+    home-screen apps, which often refuse the phone's own speech recognition. Stops by itself when you pause.
+  - Otherwise the phone's own speech recognition (lib/dictation): words appear as you speak.
+  Either way what you said is sent as soon as you've finished (having to find Send felt like nothing happened).
 */
 export function useDictation(onText: (t: string) => void, onDone?: (t: string) => void, onFail?: (why: string) => void) {
-  const supported = useSyncExternalStore(noop, () => Boolean(getRecognition()), () => false);
+  const speech = useSyncExternalStore(noop, () => Boolean(getRecognition()), () => false);
+  const [server, setServer] = useState(false);
   const [listening, setListening] = useState(false);
-  const session = useRef<{ stop: () => void } | null>(null);
+  const [writing, setWriting] = useState(false);
+  const session = useRef<{ stop: () => void; cancel?: () => void } | null>(null);
   const cb = useRef({ onText, onDone, onFail });
   useEffect(() => {
     cb.current = { onText, onDone, onFail };
   });
+  useEffect(() => {
+    if (!canRecord()) return;
+    let live = true;
+    void transcriptionAvailable().then((ok) => live && setServer(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
   useEffect(
     () => () => {
       // Leaving the screen mid-sentence: stop listening without sending.
       cb.current = { onText: () => undefined, onDone: undefined, onFail: undefined };
-      session.current?.stop();
+      if (session.current?.cancel) session.current.cancel();
+      else session.current?.stop();
     },
     [],
   );
+  const lang = () => (typeof navigator !== "undefined" && navigator.language) || "en-US";
+
   function toggle() {
+    if (writing) return;
     if (session.current) {
       session.current.stop();
+      return;
+    }
+    if (server && canRecord()) {
+      setListening(true);
+      session.current = startRecording({
+        onAudio: (audio) => {
+          session.current = null;
+          setListening(false);
+          if (audio.size < 800) return cb.current.onFail?.(DICTATION_MESSAGES.nothing);
+          setWriting(true);
+          void transcribe(audio, lang()).then((text) => {
+            setWriting(false);
+            if (text === null) cb.current.onFail?.(RECORD_MESSAGES.failed);
+            else if (!text) cb.current.onFail?.(DICTATION_MESSAGES.nothing);
+            else {
+              cb.current.onText(text);
+              cb.current.onDone?.(text);
+            }
+          });
+        },
+        onFail: (why) => {
+          session.current = null;
+          setListening(false);
+          cb.current.onFail?.(RECORD_MESSAGES[why]);
+        },
+      });
       return;
     }
     const R = getRecognition();
     if (!R) return;
     setListening(true);
-    session.current = startDictation(R, navigator.language || "en-US", {
+    session.current = startDictation(R, lang(), {
       onText: (t) => cb.current.onText(t),
       onDone: (t) => cb.current.onDone?.(t),
       onFail: (why) => cb.current.onFail?.(DICTATION_MESSAGES[why]),
@@ -65,7 +114,7 @@ export function useDictation(onText: (t: string) => void, onDone?: (t: string) =
       },
     });
   }
-  return { supported, listening, toggle };
+  return { supported: speech || server, mode: server ? "record" : "speech", listening, writing, toggle };
 }
 
 export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anything on your mind?", hint = "Tell TwoFold anything…", pinned = false }: { onAsk: (text: string) => Promise<boolean> | boolean; busy?: boolean; autoFocus?: boolean; label?: string | null; hint?: string; pinned?: boolean }) {
@@ -124,18 +173,20 @@ export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anythi
               void submit();
             }
           }}
-          placeholder={dictation.listening ? "Listening…" : hint}
+          placeholder={dictation.writing ? "Writing it down…" : dictation.listening ? "Listening…" : hint}
           className="min-h-[44px] flex-1 resize-none bg-transparent py-[10px] text-[17px] leading-snug text-ink placeholder:text-ink-4 focus:outline-none"
         />
         {dictation.supported ? (
           <button
             type="button"
             onClick={dictation.toggle}
-            aria-label={dictation.listening ? "Stop listening" : "Say it instead"}
+            aria-label={dictation.writing ? "Writing it down" : dictation.listening ? "Stop listening" : "Say it instead"}
+            aria-busy={dictation.writing}
+            data-voice={dictation.mode}
             aria-pressed={dictation.listening}
             className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors ${dictation.listening ? "bg-fern-wash text-fern" : "text-ink-3 hover:bg-paper-2"}`}
           >
-            <Icon name="mic" size={21} />
+            {dictation.writing ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-fern border-t-transparent" aria-hidden /> : <Icon name="mic" size={21} />}
           </button>
         ) : null}
         <button
