@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AskAnswer, AskIdea } from "@/lib/ask";
 import type { CalItem } from "@/lib/calendar";
 import { addDays, formatDay, formatTime, weekdayOf, type IsoDate } from "@/lib/dates";
+import { DICTATION_MESSAGES, startDictation, type RecognitionCtor } from "@/lib/dictation";
 import { Art } from "./Art";
 import { Icon } from "./Icon";
 import { useHousehold } from "./household";
@@ -17,11 +18,9 @@ import type { Meal } from "@/lib/ideas";
   from your own calendar and lists; everything else is sorted and shown back to you before anything is filed.
 */
 
-type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
-
-function getRecognition(): (new () => Recognition) | null {
+function getRecognition(): RecognitionCtor | null {
   if (typeof window === "undefined") return null;
-  const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
@@ -29,54 +28,42 @@ const noop = () => () => undefined;
 
 /**
   Talk instead of type, where the phone's browser supports it. Words appear in the box as you speak, and what was
-  said is sent as soon as you stop talking (saying something and then having to find Send felt like nothing happened).
-  When the browser won't listen (iPhone home-screen apps often refuse), it says so instead of failing silently.
+  said is sent as soon as you pause (saying something and then having to find Send felt like nothing happened).
+  The listening itself lives in lib/dictation (it copes with iPhone ending early and repeating itself).
 */
 export function useDictation(onText: (t: string) => void, onDone?: (t: string) => void, onFail?: (why: string) => void) {
   const supported = useSyncExternalStore(noop, () => Boolean(getRecognition()), () => false);
   const [listening, setListening] = useState(false);
-  const rec = useRef<Recognition | null>(null);
+  const session = useRef<{ stop: () => void } | null>(null);
   const cb = useRef({ onText, onDone, onFail });
   useEffect(() => {
     cb.current = { onText, onDone, onFail };
   });
+  useEffect(
+    () => () => {
+      // Leaving the screen mid-sentence: stop listening without sending.
+      cb.current = { onText: () => undefined, onDone: undefined, onFail: undefined };
+      session.current?.stop();
+    },
+    [],
+  );
   function toggle() {
-    if (listening) {
-      rec.current?.stop();
+    if (session.current) {
+      session.current.stop();
       return;
     }
     const R = getRecognition();
     if (!R) return;
-    const r = new R();
-    let heard = "";
-    let failed = false;
-    r.lang = navigator.language || "en-US";
-    r.interimResults = true;
-    r.continuous = false;
-    r.onresult = (e) => {
-      heard = Array.from(e.results, (res) => res[0]?.transcript ?? "").join(" ").trim();
-      cb.current.onText(heard);
-    };
-    r.onend = () => {
-      setListening(false);
-      if (heard) cb.current.onDone?.(heard);
-      else if (!failed) cb.current.onFail?.("I didn't catch that. Try again, or type it.");
-    };
-    r.onerror = (e) => {
-      failed = true;
-      setListening(false);
-      const blocked = e?.error === "not-allowed" || e?.error === "service-not-allowed" || e?.error === "audio-capture";
-      cb.current.onFail?.(blocked ? "Your phone isn't letting TwoFold listen. Tap the box and use the microphone on your keyboard instead." : "I didn't catch that. Try again, or type it.");
-    };
-    rec.current = r;
     setListening(true);
-    try {
-      r.start();
-    } catch {
-      failed = true;
-      setListening(false);
-      cb.current.onFail?.("Your phone isn't letting TwoFold listen. Tap the box and use the microphone on your keyboard instead.");
-    }
+    session.current = startDictation(R, navigator.language || "en-US", {
+      onText: (t) => cb.current.onText(t),
+      onDone: (t) => cb.current.onDone?.(t),
+      onFail: (why) => cb.current.onFail?.(DICTATION_MESSAGES[why]),
+      onIdle: () => {
+        session.current = null;
+        setListening(false);
+      },
+    });
   }
   return { supported, listening, toggle };
 }

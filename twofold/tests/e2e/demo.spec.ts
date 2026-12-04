@@ -328,7 +328,15 @@ test("a phone that blocks the microphone gets told what to do instead of nothing
   await enterAs(page, "Maya", true);
   await page.goto("/brain");
   await page.getByRole("button", { name: "Say it instead" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "microphone on your keyboard" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "mic on your keyboard" })).toBeVisible();
+});
+
+test("the site lets TwoFold use the microphone (a blocked mic made voice hear nothing)", async ({ page }) => {
+  const res = await page.goto("/brain");
+  const policy = res?.headers()["permissions-policy"] ?? "";
+  expect(policy).toContain("microphone=(self)");
+  expect(policy).not.toContain("microphone=()");
+  expect(await page.evaluate(() => (document as unknown as { featurePolicy?: { allowsFeature: (f: string) => boolean } }).featurePolicy?.allowsFeature("microphone") ?? true)).toBe(true);
 });
 
 test("Ask's suggested prompts do real things: dinner ingredients onto the list (with Undo), and the calendar sheet", async ({ page }) => {
