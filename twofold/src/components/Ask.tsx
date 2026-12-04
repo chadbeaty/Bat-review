@@ -27,6 +27,13 @@ function getRecognition(): RecognitionCtor | null {
 
 const noop = () => () => undefined;
 
+/** iPhone and iPad (any browser there is Safari underneath). Their keyboard mic is the dependable way to talk to a web app. */
+function isApplePhone(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const apple = (navigator.vendor ?? "").startsWith("Apple");
+  return apple && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+}
+
 const RECORD_MESSAGES = {
   blocked: "Your phone isn't letting TwoFold use the microphone. Allow it in Settings, or tap the box and use the mic on your keyboard.",
   unsupported: "This phone can't record here. Tap the box and use the mic on your keyboard.",
@@ -40,8 +47,9 @@ const RECORD_MESSAGES = {
   - Otherwise the phone's own speech recognition (lib/dictation): words appear as you speak.
   Either way what you said is sent as soon as you've finished (having to find Send felt like nothing happened).
 */
-export function useDictation(onText: (t: string) => void, onDone?: (t: string) => void, onFail?: (why: string) => void) {
+export function useDictation(onText: (t: string) => void, onDone?: (t: string) => void, onFail?: (why: string) => void, onKeyboard?: () => void) {
   const speech = useSyncExternalStore(noop, () => Boolean(getRecognition()), () => false);
+  const iphone = useSyncExternalStore(noop, isApplePhone, () => false);
   const [server, setServer] = useState(false);
   const [listening, setListening] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -101,6 +109,12 @@ export function useDictation(onText: (t: string) => void, onDone?: (t: string) =
       });
       return;
     }
+    // iPhone without speech-to-text on the server: Apple's speech feature for web apps is unreliable (home-screen
+    // apps mostly refuse it), but the keyboard's own mic always works. Open the keyboard, right from this tap.
+    if (iphone && onKeyboard) {
+      onKeyboard();
+      return;
+    }
     const R = getRecognition();
     if (!R) return;
     setListening(true);
@@ -114,7 +128,8 @@ export function useDictation(onText: (t: string) => void, onDone?: (t: string) =
       },
     });
   }
-  return { supported: speech || server, mode: server ? "record" : "speech", listening, writing, toggle };
+  const keyboard = iphone && !server && Boolean(onKeyboard);
+  return { supported: speech || server || keyboard, mode: server ? "record" : keyboard ? "keyboard" : "speech", listening, writing, toggle };
 }
 
 export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anything on your mind?", hint = "Tell TwoFold anything…", pinned = false }: { onAsk: (text: string) => Promise<boolean> | boolean; busy?: boolean; autoFocus?: boolean; label?: string | null; hint?: string; pinned?: boolean }) {
@@ -128,7 +143,12 @@ export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anythi
       toast({ text: why, tone: "error" });
       ref.current?.focus();
     },
+    () => {
+      setKeyboardHint(true);
+      ref.current?.focus();
+    },
   );
+  const [keyboardHint, setKeyboardHint] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -167,13 +187,14 @@ export function AskBox({ onAsk, busy = false, autoFocus = false, label = "Anythi
           maxLength={2000}
           aria-label={label ? undefined : "Tell TwoFold anything"}
           onChange={(e) => setText(e.target.value)}
+          onBlur={() => setKeyboardHint(false)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void submit();
             }
           }}
-          placeholder={dictation.writing ? "Writing it down…" : dictation.listening ? "Listening…" : hint}
+          placeholder={dictation.writing ? "Writing it down…" : dictation.listening ? "Listening…" : keyboardHint ? "Tap the mic on your keyboard and talk" : hint}
           className="min-h-[44px] flex-1 resize-none bg-transparent py-[10px] text-[17px] leading-snug text-ink placeholder:text-ink-4 focus:outline-none"
         />
         {dictation.supported ? (

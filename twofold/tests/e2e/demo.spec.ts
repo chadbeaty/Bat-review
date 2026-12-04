@@ -385,6 +385,19 @@ test("with speech-to-text on the server, a blocked microphone says what to do", 
   await expect(page.getByRole("alert").filter({ hasText: "mic on your keyboard" })).toBeVisible();
 });
 
+test("on iPhone, the mic button opens the keyboard so its own mic can be used (nothing to set up)", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "vendor", { get: () => "Apple Computer, Inc." }));
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  await expect(page.locator('[data-voice="keyboard"]')).toBeVisible();
+  await page.getByRole("button", { name: "Say it instead" }).click();
+  await expect(page.getByPlaceholder("Tap the mic on your keyboard and talk")).toBeFocused();
+  await expect(page.getByRole("alert").filter({ hasText: /\w/ })).toHaveCount(0);
+  await page.keyboard.type("Add milk to the shopping list");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("ask-filed").or(page.getByRole("dialog", { name: /what I heard/i }))).toBeVisible();
+});
+
 test("the site lets TwoFold use the microphone (a blocked mic made voice hear nothing)", async ({ page }) => {
   const res = await page.goto("/brain");
   const policy = res?.headers()["permissions-policy"] ?? "";
