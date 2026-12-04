@@ -13,7 +13,8 @@ const password = "correct-horse-battery";
 async function signUp(page: Page, name: string, email: string) {
   await page.getByLabel("Your first name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  // The sign-up label also reads "8 or more characters".
+  await page.getByLabel(/^Password/).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
@@ -33,7 +34,8 @@ test("sign up, set up, invite, join, and sync live", async ({ browser }) => {
   await maya.getByLabel("Child 1 name").fill("Iris");
   await maya.getByLabel("Child 1 birthday (optional)").fill("2020-04-09");
   await maya.getByRole("button", { name: "Save and continue" }).click();
-  await maya.getByRole("button", { name: "Skip" }).click();
+  // exact: "No kids, skip" on the step before also matches a loose "Skip".
+  await maya.getByRole("button", { name: "Skip", exact: true }).click();
   await maya.getByRole("button", { name: "Continue" }).click();
   await maya.getByRole("button", { name: "Open our household" }).click();
   await maya.waitForURL("**/home");
@@ -91,7 +93,7 @@ test("cloud extras: the briefing, a calendar link, and a project photo in storag
   await page.getByRole("button", { name: "Create household" }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "No kids, skip" }).click();
-  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   // Home asks the server for the written briefing; that request names the household.
   const briefReq = page.waitForRequest((r) => r.url().endsWith("/api/brief") && r.method() === "POST");
@@ -120,9 +122,11 @@ test("cloud extras: the briefing, a calendar link, and a project photo in storag
 
   // A calendar link Apple/Google Calendar can subscribe to.
   await page.goto("/settings");
-  // One tap connects; on this (non-Apple) browser it opens Google Calendar's "add" page in a new tab.
+  // Google Calendar: its "add" page opens in a new tab, and that connects the calendar. Google itself isn't
+  // reached (it redirects signed-out visitors, and CI may be offline); the tab just has to be sent there.
+  await ctx.route("https://calendar.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: "Google Calendar" }));
   const google = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Connect my calendar" }).click();
+  await page.getByRole("button", { name: "Use Google Calendar instead" }).click();
   const tab = await google;
   await expect.poll(() => tab.url()).toContain("calendar.google.com/calendar/render?cid=webcal");
   await tab.close();
@@ -149,6 +153,13 @@ test("cloud extras: the briefing, a calendar link, and a project photo in storag
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.getByTestId("attach-project").setInputFiles({ name: "fence.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("button", { name: /^Open fence/ })).toBeVisible({ timeout: 20_000 });
+
+  // On an iPhone the main button hands the link to Apple Calendar (a webcal: link).
+  // Kept last: after a webcal: hand-off, headless Chromium drops the next tap, even on another page.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Connect my calendar" }).click();
+  await expect(page.getByTestId("calendar-connected")).toBeVisible();
+  await expect(page.locator('a[href^="webcal:"]').first()).toBeVisible();
 
   await outsider.close();
   await ctx.close();
