@@ -17,7 +17,7 @@ import type { Aisle } from "@/lib/ai/schema";
 import type { Task } from "@/lib/data/types";
 
 const AISLE_ORDER: Aisle[] = ["produce", "bakery", "dairy", "meat", "pantry", "frozen", "drinks", "baby", "household", "personal", "pets", "other"];
-const AISLE_LABEL: Record<Aisle, string> = { produce: "Produce", bakery: "Bakery", dairy: "Dairy & eggs", meat: "Meat & fish", pantry: "Pantry", frozen: "Frozen", drinks: "Drinks", baby: "Baby", household: "Household", personal: "Personal care", pets: "Pets", other: "Everything else" };
+const AISLE_LABEL: Record<Aisle, string> = { produce: "Produce", bakery: "Bakery", dairy: "Dairy & deli", meat: "Meat & fish", pantry: "Pantry", frozen: "Frozen", drinks: "Drinks", baby: "Baby", household: "Household", personal: "Personal care", pets: "Pets", other: "Everything else" };
 
 function Tasks() {
   const { snap, me, partner, today } = useHousehold();

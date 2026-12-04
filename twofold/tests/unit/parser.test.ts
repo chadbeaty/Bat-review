@@ -193,3 +193,33 @@ describe("on-device Brain: smarter schedules", () => {
     expect(parse("Parent-teacher conference Friday 5:00-5:30pm")[0]).toMatchObject({ due_time: "17:00", end_time: "17:30" });
   });
 });
+
+describe("shopping lands on the right list (owner: 'spicy hummus' went to Other)", () => {
+  const one = (s: string) => {
+    const i = parse(s)[0];
+    return [i.type, i.title, i.aisle, i.list];
+  };
+  it("'add spicy hummus to the grocery list' → Groceries, dairy & deli", () => {
+    expect(one("Add spicy hummus to the grocery list")).toEqual(["shopping_item", "Spicy hummus", "dairy", "groceries"]);
+    expect(one("add spicy hummus to my grocery list")).toEqual(["shopping_item", "Spicy hummus", "dairy", "groceries"]);
+  });
+  it("something TwoFold doesn't recognise goes to Groceries, not Other", () => {
+    expect(one("Add everything bagel seasoning to the grocery list")[3]).toBe("groceries");
+    expect(one("Add zaatar to the shopping list")[3]).toBe("groceries");
+    expect(one("Put pomegranate molasses on the list")[3]).toBe("groceries");
+  });
+  it("known household things still go to Household", () => {
+    expect(one("Add dish soap to the grocery list")[3]).toBe("household");
+  });
+  it("common groceries are recognised, singular or plural", () => {
+    const aisle = (s: string) => parse(`Add ${s} to the grocery list`)[0].aisle;
+    expect(aisle("tortilla chip")).toBe("pantry");
+    expect(aisle("avocado")).toBe("produce");
+    expect(aisle("jalapeños")).toBe("produce");
+    expect(aisle("guacamole")).toBe("dairy");
+    expect(aisle("frozen fries")).toBe("frozen");
+    expect(aisle("ranch dressing")).toBe("pantry");
+    expect(aisle("ground turkey")).toBe("meat");
+    expect(aisle("la croix")).toBe("drinks");
+  });
+});

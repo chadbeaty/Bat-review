@@ -256,15 +256,20 @@ function splitItems(text: string): { name: string; quantity: string | null }[] {
     .filter((i) => i.name.length > 0 && i.name.length <= 60 && !GENERIC.test(i.name));
 }
 
-function shoppingItems(sentence: string): { items: { name: string; quantity: string | null }[]; explicit: boolean } | null {
+/** Which list was named: "the grocery list" and "groceries" mean Groceries; "shopping", Costco or Target name no particular list. */
+function namedList(word: string | undefined): "groceries" | null {
+  return word && /^grocer/i.test(word.trim()) ? "groceries" : null;
+}
+
+function shoppingItems(sentence: string): { items: { name: string; quantity: string | null }[]; explicit: boolean; list?: "groceries" | null } | null {
   // "Hey, can you please add …" is the same request as "add …".
   const s = sentence
     .trim()
     .replace(/[.!?]+$/, "")
     .replace(/^(?:(?:hey|hi|ok|okay)\b[\s,]*)?(?:twofold\b[\s,]*)?(?:(?:please|can you|could you|would you|will you|can we|let's|i need you to)\s+)*/i, "");
   let m: RegExpMatchArray | null;
-  if ((m = s.match(/\b(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the|our)\s+(?:shopping\s+|grocery\s+|groceries\s+|costco\s+|target\s+)?list\b/i))) return { items: splitItems(m[1]), explicit: true };
-  if ((m = s.match(/\b(?:add|put)\s+(.+?)\s+(?:to|on|in)\s+(?:the\s+|our\s+|my\s+)?(?:groceries|grocery|shopping)\b/i))) return { items: splitItems(m[1]), explicit: true };
+  if ((m = s.match(/\b(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the|our|my)\s+(shopping\s+|grocery\s+|groceries\s+|costco\s+|target\s+)?list\b/i))) return { items: splitItems(m[1]), explicit: true, list: namedList(m[2]) };
+  if ((m = s.match(/\b(?:add|put)\s+(.+?)\s+(?:to|on|in)\s+(?:the\s+|our\s+|my\s+)?(groceries|grocery|shopping)\b/i))) return { items: splitItems(m[1]), explicit: true, list: namedList(m[2]) };
   if ((m = s.match(/^(?:please\s+)?add\s+(.+)$/i))) return { items: splitItems(m[1]), explicit: true };
   if ((m = s.match(/\b(?:(?:almost|nearly|completely|all)\s+)?(?:out of|low on|running low on|running out of|ran out of|need more)\s+(.+)$/i))) return { items: splitItems(m[1]), explicit: true };
   if ((m = s.match(/\bwe(?:'re| are)?\s+(?:need|could use|should get|gotta get|have to get|need to get|need to buy|should buy|have to buy)\s+(?!to\b)(.+)$/i))) return { items: splitItems(m[1]), explicit: false };
@@ -462,7 +467,10 @@ export function parseLocally(input: string, ctx: CaptureContext): CaptureResult 
         for (const i of shop.items) {
           const aisle = aisleFor(i.name) ?? "other";
           const kidsThing = /\b(school supplies|crayons|markers|backpack|lunchbox|shoes for|clothes for|toys?)\b/i.test(i.name);
-          items.push(mk({ type: "shopping_item", title: i.name.toLowerCase() === i.name ? capitalize(i.name) : i.name, quantity: i.quantity, aisle, list: kidsThing ? "kids" : listForAisle(aisle), owner, related_person: related, confidence: aisleFor(i.name) ? 0.9 : 0.7 }));
+          // Known things go where they belong (detergent to Household). Something TwoFold doesn't recognise goes on the
+          // list you named, or Groceries: most of what people add is food ("spicy hummus" once landed on Other).
+          const list = kidsThing ? "kids" : aisle === "other" ? (shop.list ?? "groceries") : listForAisle(aisle);
+          items.push(mk({ type: "shopping_item", title: i.name.toLowerCase() === i.name ? capitalize(i.name) : i.name, quantity: i.quantity, aisle, list, owner, related_person: related, confidence: aisleFor(i.name) ? 0.9 : 0.7 }));
         }
         continue;
       }

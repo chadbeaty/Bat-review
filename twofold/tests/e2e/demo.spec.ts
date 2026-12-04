@@ -398,6 +398,21 @@ test("on iPhone, the mic button opens the keyboard so its own mic can be used (n
   await expect(page.getByTestId("ask-filed").or(page.getByRole("dialog", { name: /what I heard/i }))).toBeVisible();
 });
 
+test("'add spicy hummus to the grocery list' lands on Groceries under Dairy & deli, not Other", async ({ page }) => {
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  await page.getByLabel("Tell TwoFold anything").fill("Add spicy hummus to the grocery list");
+  await page.keyboard.press("Enter");
+  const shown = page.getByTestId("ask-filed").or(page.getByRole("dialog", { name: /what I heard/i }));
+  await expect(shown).toBeVisible();
+  const confirm = page.getByRole("dialog", { name: /what I heard/i }).getByRole("button", { name: /^(File|Save|Add)/ });
+  if (await confirm.isVisible().catch(() => false)) await confirm.first().click();
+  await page.goto("/our-home");
+  await page.getByRole("tab", { name: /Shopping/ }).click();
+  const hummus = page.getByText("Spicy hummus").first();
+  await expect(hummus).toBeVisible();
+});
+
 test("the site lets TwoFold use the microphone (a blocked mic made voice hear nothing)", async ({ page }) => {
   const res = await page.goto("/brain");
   const policy = res?.headers()["permissions-policy"] ?? "";

@@ -7,6 +7,7 @@ import type { Aisle } from "./schema";
 
 const AISLE_WORDS: Record<Exclude<Aisle, "other">, string[]> = {
   produce: [
+    "spring mix", "arugula", "romaine", "cabbage", "cauliflower", "asparagus", "brussels sprouts", "squash", "butternut squash", "jalapenos", "jalapeno", "shallots", "scallions", "green onions", "radishes", "beets", "eggplant", "snap peas", "cherries", "kiwi", "nectarines", "grapefruit", "cantaloupe", "clementines", "cuties", "dates", "figs", "coleslaw mix", "salad kit", "yams", "dill", "rosemary", "thyme", "mint", "sprouts",
     "apple", "apples", "banana", "bananas", "berries", "strawberries", "blueberries", "raspberries", "grapes", "orange", "oranges",
     "lemon", "lemons", "lime", "limes", "avocado", "avocados", "tomato", "tomatoes", "onion", "onions", "garlic", "potato",
     "potatoes", "sweet potatoes", "carrot", "carrots", "celery", "lettuce", "spinach", "kale", "broccoli", "cucumber",
@@ -14,23 +15,29 @@ const AISLE_WORDS: Record<Exclude<Aisle, "other">, string[]> = {
     "pears", "peaches", "plums", "mango", "mangoes", "pineapple", "watermelon", "melon", "corn", "green beans", "herbs", "fruit", "veggies", "vegetables",
   ],
   dairy: [
+    "hummus", "dip", "guacamole", "guac", "queso", "tzatziki", "pesto", "salsa fresca", "pico de gallo", "feta", "goat cheese", "brie", "ricotta", "swiss cheese", "provolone", "pepper jack", "shredded cheese", "sliced cheese", "american cheese", "cheese sticks", "creamer", "coffee creamer", "whipped cream", "cool whip", "kefir", "buttermilk", "margarine", "egg whites", "pudding", "yogurt cups", "go-gurt", "deli", "deli turkey", "salami", "pepperoni", "prosciutto", "lunch meat", "lunchmeat", "rotisserie chicken", "pizza dough", "biscuits", "crescent rolls", "cookie dough", "tempeh",
     "milk", "oat milk", "almond milk", "eggs", "egg", "butter", "cheese", "cheddar", "mozzarella", "parmesan", "yogurt",
     "yoghurt", "greek yogurt", "cream", "heavy cream", "sour cream", "cream cheese", "half and half", "cottage cheese", "string cheese",
   ],
-  bakery: ["bread", "bagels", "tortillas", "buns", "rolls", "english muffins", "croissants", "pita", "naan", "muffins", "cake"],
+  bakery: [
+    "sourdough", "baguette", "hamburger buns", "hot dog buns", "sandwich bread", "wheat bread", "donuts", "doughnuts", "pastries", "brownies", "pie", "cupcakes", "flatbread", "wraps","bread", "bagels", "tortillas", "buns", "rolls", "english muffins", "croissants", "pita", "naan", "muffins", "cake"],
   meat: [
+    "ground turkey", "ground chicken", "brisket", "ribs", "pork tenderloin", "pork shoulder", "lamb", "chicken wings", "wings", "drumsticks", "tilapia", "cod", "crab", "lobster", "scallops", "bratwurst", "brats", "chorizo", "kielbasa", "roast", "pot roast", "veal", "duck", "jerky",
     "chicken", "chicken breasts", "chicken thighs", "ground beef", "beef", "steak", "pork", "pork chops", "bacon", "sausage",
     "ham", "turkey", "deli meat", "salmon", "fish", "shrimp", "tuna", "hot dogs", "meatballs", "tofu",
   ],
   pantry: [
+    "tortilla chips", "pita chips", "salsa", "queso dip", "nacho cheese", "olives", "pickles", "relish", "capers", "sriracha", "bbq sauce", "barbecue sauce", "ranch", "ranch dressing", "dressing", "salad dressing", "italian dressing", "teriyaki", "worcestershire", "marinara", "alfredo", "taco seasoning", "taco shells", "seasoning", "cinnamon", "paprika", "cumin", "oregano", "chili powder", "garlic powder", "onion powder", "bread crumbs", "panko", "cornstarch", "yeast", "cake mix", "brownie mix", "pancake mix", "bisquick", "quinoa", "couscous", "lentils", "chickpeas", "garbanzo beans", "pinto beans", "kidney beans", "refried beans", "canned corn", "tuna fish", "canned tuna", "chicken broth", "ramen", "cup noodles", "lasagna noodles", "macaroni", "penne", "tortellini", "cookies", "oreos", "fruit snacks", "applesauce", "trail mix", "peanuts", "cashews", "pistachios", "walnuts", "pecans", "sunflower seeds", "protein bars", "protein powder", "cocoa", "hot chocolate", "k-cups", "coffee pods", "coffee beans", "creamer pods", "nutella", "almond butter", "marshmallows", "sprinkles", "powdered sugar", "evaporated milk", "condensed milk", "coconut milk", "canned soup", "chili", "spaghetti sauce", "pizza sauce", "rice cakes", "pita bread chips", "cheez-its", "cheez its", "doritos", "tostitos", "fritos",
     "rice", "pasta", "spaghetti", "noodles", "flour", "sugar", "brown sugar", "salt", "pepper", "olive oil", "oil", "vinegar",
     "cereal", "oatmeal", "oats", "granola", "peanut butter", "jelly", "jam", "honey", "maple syrup", "syrup", "crackers", "chips",
     "pretzels", "popcorn", "snacks", "granola bars", "beans", "black beans", "canned tomatoes", "tomato sauce", "pasta sauce",
     "soup", "broth", "stock", "spices", "ketchup", "mustard", "mayo", "mayonnaise", "salsa", "hot sauce", "soy sauce", "coffee",
     "tea", "baking soda", "baking powder", "vanilla", "chocolate chips", "nuts", "almonds", "raisins", "goldfish", "mac and cheese",
   ],
-  frozen: ["ice cream", "frozen pizza", "pizza", "frozen peas", "frozen vegetables", "frozen fruit", "waffles", "ice", "popsicles", "nuggets", "chicken nuggets", "fish sticks"],
-  drinks: ["juice", "orange juice", "apple juice", "water", "sparkling water", "seltzer", "soda", "beer", "wine", "kombucha", "lemonade", "gatorade"],
+  frozen: [
+    "frozen fries", "fries", "french fries", "tater tots", "frozen burritos", "burritos", "frozen meals", "lean cuisine", "frozen dinners", "frozen waffles", "eggos", "frozen shrimp", "frozen chicken", "frozen berries", "frozen corn", "frozen broccoli", "pie crust", "ice cream sandwiches", "frozen yogurt", "pierogies", "egg rolls", "dumplings", "potstickers", "hash browns","ice cream", "frozen pizza", "pizza", "frozen peas", "frozen vegetables", "frozen fruit", "waffles", "ice", "popsicles", "nuggets", "chicken nuggets", "fish sticks"],
+  drinks: [
+    "coke", "diet coke", "pepsi", "sprite", "la croix", "lacroix", "iced tea", "sweet tea", "energy drinks", "red bull", "monster", "liquor", "vodka", "tequila", "whiskey", "bourbon", "rum", "gin", "seltzers", "white claw", "hard seltzer", "cider", "coconut water", "sports drinks", "powerade", "capri sun", "juice boxes", "milk boxes", "bottled water", "smoothies","juice", "orange juice", "apple juice", "water", "sparkling water", "seltzer", "soda", "beer", "wine", "kombucha", "lemonade", "gatorade"],
   baby: [
     "diapers", "diaper", "wipes", "baby wipes", "formula", "baby food", "pouches", "pull-ups", "pullups", "diaper cream",
     "baby shampoo", "teething", "sippy cups", "bottles", "pacifier", "pacifiers",
@@ -55,12 +62,28 @@ for (const [aisle, words] of Object.entries(AISLE_WORDS) as [Aisle, string[]][])
 
 /** Finds the aisle for a shopping item ("2 gallons of milk" → dairy). Unknown items return null. */
 export function aisleFor(item: string): Aisle | null {
-  const s = item.toLowerCase().replace(/[^a-z0-9\s'-]/g, " ").replace(/\s+/g, " ").trim();
+  const s = item
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s'-]/g, " ").replace(/\s+/g, " ").trim();
   if (WORD_TO_AISLE.has(s)) return WORD_TO_AISLE.get(s)!;
   // Longest known phrase inside the item ("organic whole milk" → milk).
   let best: { len: number; aisle: Aisle } | null = null;
   for (const [w, aisle] of WORD_TO_AISLE) {
     if (w.length > (best?.len ?? 0) && new RegExp(`(^|\\s)${w.replace(/[-]/g, "\\-")}(\\s|$)`).test(s)) best = { len: w.length, aisle };
+  }
+  if (best) return best.aisle;
+  // Plurals and singulars the lists don't spell out ("tortilla chip", "avocado", "jalapeño" with its accent folded above).
+  const words = s.split(" ");
+  const flip = (w: string) => [w.endsWith("es") && w.length > 4 ? w.slice(0, -2) : null, w.endsWith("s") && w.length > 3 ? w.slice(0, -1) : null, w.endsWith("s") ? null : `${w}s`].filter((x): x is string => Boolean(x));
+  for (let i = 0; i < words.length; i++) {
+    for (const f of flip(words[i])) {
+      const alt = [...words.slice(0, i), f, ...words.slice(i + 1)].join(" ");
+      for (const [w, aisle] of WORD_TO_AISLE) {
+        if (w.length > (best?.len ?? 0) && new RegExp(`(^|\\s)${w.replace(/[-]/g, "\\-")}(\\s|$)`).test(alt)) best = { len: w.length, aisle };
+      }
+    }
   }
   return best?.aisle ?? null;
 }
