@@ -229,7 +229,7 @@ export function LiveSession() {
     setStage("live");
     setNow(Date.now());
     const s = settingsRef.current;
-    if (s.voiceOn && !s.quiet) voice.say("Ready. Start swinging.", s.voiceURI);
+    if (s.voiceOn && !s.quiet) voice.say("Alright, you're all set. Start swinging whenever you're ready.", s.voiceURI);
   }, [player, view, batId]);
 
   // Hands-free start: once every check has passed for two seconds, start the session.

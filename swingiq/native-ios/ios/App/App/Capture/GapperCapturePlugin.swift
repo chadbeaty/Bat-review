@@ -113,11 +113,46 @@ public class GapperCapturePlugin: CAPPlugin, CAPBridgedPlugin {
             CaptureEngine.configureAudioSession()
             if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
             let u = AVSpeechUtterance(string: text)
-            u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
-            u.voice = AVSpeechSynthesisVoice(language: Locale.preferredLanguages.first?.hasPrefix("en") == true ? Locale.preferredLanguages.first : "en-US")
+            // Normal talking speed: sped-up speech is a big part of what makes a phone voice sound like a machine.
+            u.rate = AVSpeechUtteranceDefaultSpeechRate
+            u.voice = self.naturalVoice(preferred: call.getString("voice"))
             self.synth.speak(u)
             call.resolve()
         }
+    }
+
+    private var cachedVoice: (key: String, voice: AVSpeechSynthesisVoice?)?
+
+    /// The voice the player picked if it's installed, else the most natural English voice on the phone. The default
+    /// `AVSpeechSynthesisVoice(language:)` is the small "compact" voice, which is what sounds robotic; Premium and
+    /// Enhanced voices sound like a person. Joke voices (Bells, Zarvox…) and the old Eloquence voices are skipped.
+    private func naturalVoice(preferred id: String?) -> AVSpeechSynthesisVoice? {
+        let key = id ?? ""
+        if let c = cachedVoice, c.key == key { return c.voice }
+        let lang = Locale.preferredLanguages.first.flatMap { $0.hasPrefix("en") ? $0 : nil } ?? "en-US"
+        var pick: AVSpeechSynthesisVoice?
+        if let id, !id.isEmpty { pick = AVSpeechSynthesisVoice(identifier: id) }
+        if pick == nil {
+            let english = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && !Self.isRobotic($0) }
+            func score(_ v: AVSpeechSynthesisVoice) -> Int {
+                // quality: 1 default (compact), 2 enhanced, 3 premium (iOS 16+).
+                var s = v.quality.rawValue * 100
+                if v.language == lang { s += 20 } else if v.language == "en-US" { s += 10 }
+                if v.identifier.lowercased().contains("siri") { s += 5 }
+                return s
+            }
+            pick = english.max { score($0) < score($1) } ?? AVSpeechSynthesisVoice(language: lang)
+        }
+        cachedVoice = (key, pick)
+        return pick
+    }
+
+    private static func isRobotic(_ v: AVSpeechSynthesisVoice) -> Bool {
+        if #available(iOS 17.0, *) {
+            if v.voiceTraits.contains(.isNoveltyVoice) || v.voiceTraits.contains(.isPersonalVoice) { return true }
+        }
+        let id = v.identifier.lowercased()
+        return id.contains("eloquence") || id.contains("speech.synthesis.voice")
     }
 
     // MARK: - Preview and live checks
