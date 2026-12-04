@@ -88,6 +88,22 @@ export function aisleFor(item: string): Aisle | null {
   return best?.aisle ?? null;
 }
 
+const JOINED = [...WORD_TO_AISLE.keys()].filter((w) => / and /.test(w)).sort((a, b) => b.length - a.length);
+const GLUE = "\u0001";
+
+/**
+  Splits a run of things at "and" (and "&", "plus") without breaking names that have "and" in them:
+  "mac and cheese and milk" → "mac and cheese", "milk".
+*/
+export function splitAtAnd(text: string): string[] {
+  let t = text;
+  for (const w of JOINED) {
+    const words = w.split(" and ").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    t = t.replace(new RegExp(`\\b${words[0]}\\s+(?:and|&)\\s+${words[1]}\\b`, "gi"), (m) => m.replace(/\s+(and|&)\s+/i, (_, c: string) => `${GLUE}${c === "&" ? "\u0002" : c}${GLUE}`));
+  }
+  return t.split(/\s+and\s+|\s*&\s*|\s+plus\s+/i).map((p) => p.replaceAll(GLUE, " ").replaceAll("\u0002", "&"));
+}
+
 export function listForAisle(aisle: Aisle): "groceries" | "household" | "kids" | "other" {
   if (aisle === "household" || aisle === "personal" || aisle === "pets") return "household";
   if (aisle === "other") return "other";

@@ -33,7 +33,8 @@ Every site must look one-of-a-kind. Nobody should be able to tell an AI built it
 - Add each new site here when it's built.
 
 ## Vercel builds (owner's ask, 2026-12-03)
-- Five Vercel projects build from this one repo, so every push used to start five builds and hit the free plan's daily deployment cap. Each app's `vercel.json` now has an `ignoreCommand` (`git diff --quiet "${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}" HEAD -- .`): a project builds only when its own folder changed since its last deploy, and builds anyway if that can't be worked out. Give any new app folder the same line.
+- Five Vercel projects build from this one repo, so every push used to start five builds and hit the free plan's daily deployment cap. Each app's `vercel.json` now has an `ignoreCommand` (copy it from `twofold/vercel.json`): a project builds only when its own folder changed since its last deploy, and builds anyway if that can't be worked out (a redeploy of the same commit, or a last-deployed commit missing after a branch restart; the plain `git diff` version failed those builds with exit 128 instead of building). Give any new app folder the same line.
+- A TwoFold production build from `main` has twice been aliased only to `twofold-drab.vercel.app`; if `twofold-ai-toolbox2.vercel.app` still points at the older build afterwards, assign that alias to the new deployment.
 
 ## Aged Takes (`agedtakes/`)
 - Live site: https://agedtakes.com (newsroom at `/admin`). Hosted on Vercel, team "AI Toolbox", project `aged-takes` (root directory `agedtakes`); pushes to `main` deploy to production.
