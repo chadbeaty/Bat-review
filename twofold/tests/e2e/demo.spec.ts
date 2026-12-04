@@ -173,7 +173,8 @@ test("an event's day can be picked by weekday (Mon–Sun) in one tap", async ({ 
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: /Something on the calendar/ }).click();
   const sheet = page.getByRole("dialog").filter({ hasText: "New event" });
-  await sheet.getByLabel("What").fill("Soccer practice");
+  // Its own name: the sample household already has a weekly "Soccer practice", which sorts first on some days.
+  await sheet.getByLabel("What").fill("Pottery class");
   const days = sheet.getByRole("group", { name: "Day of the week" }).getByRole("button");
   await expect(days).toHaveCount(7);
   const fourOut = days.nth(3);
@@ -186,7 +187,7 @@ test("an event's day can be picked by weekday (Mon–Sun) in one tap", async ({ 
   await expect(page.getByText(/On the calendar for/)).toBeVisible();
 
   await page.goto("/our-time");
-  await page.getByTestId("reminder-row").filter({ hasText: "Soccer practice" }).first().getByText("Soccer practice").click();
+  await page.getByTestId("reminder-row").filter({ hasText: "Pottery class" }).first().getByText("Pottery class").click();
   await expect(page.getByRole("dialog").getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
 });
 
