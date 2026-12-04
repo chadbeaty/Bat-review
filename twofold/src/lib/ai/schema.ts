@@ -77,7 +77,7 @@ export const CaptureItem = z.object({
 export type CaptureItem = z.infer<typeof CaptureItem>;
 
 export const CaptureResult = z.object({
-  items: z.array(CaptureItem).max(25),
+  items: z.array(CaptureItem).max(40),
   /** One calm sentence describing what TwoFold understood. */
   summary: z.string().trim().max(300).default(""),
 });

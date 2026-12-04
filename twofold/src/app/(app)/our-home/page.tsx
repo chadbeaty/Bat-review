@@ -10,6 +10,7 @@ import { Bills } from "@/components/bills";
 import { Info } from "@/components/info";
 import { Projects } from "@/components/projects";
 import { Upkeep } from "@/components/upkeep";
+import { listHeader, pastedLines, splitTyped } from "@/lib/ai/pastedList";
 import { aisleFor, listForAisle } from "@/lib/ai/lexicon";
 import { responsibilities } from "@/lib/briefing";
 import { addDays } from "@/lib/dates";
@@ -152,14 +153,15 @@ function Shopping() {
   const byAisle = AISLE_ORDER.map((a) => ({ aisle: a, items: open.filter((i) => i.aisle === a) })).filter((g) => g.items.length);
 
   function add() {
-    const names = text
-      .split(/\s*,\s*(?:and\s+)?|\s+and\s+|\n+/i)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    addAll(splitTyped(text));
+    setText("");
+  }
+
+  function addAll(names: string[]) {
     if (!names.length || !list) return;
     let added = 0;
     const already: string[] = [];
-    for (const raw of names.slice(0, 30)) {
+    for (const raw of names.slice(0, 60)) {
       const name = (raw[0].toUpperCase() + raw.slice(1)).slice(0, 120);
       const aisle = aisleFor(raw) ?? "other";
       // If this list is the general one, send things to where they belong (detergent to Household).
@@ -174,7 +176,6 @@ function Shopping() {
       else insert("shopping_items", { list_id: target.id, name, aisle });
       added++;
     }
-    setText("");
     if (already.length) toast({ text: `${already.join(", ")} ${already.length > 1 ? "are" : "is"} already on the list.`, tone: "ok" });
     else if (added > 1) toast({ text: `Added ${added} things.`, tone: "ok" });
   }
@@ -202,7 +203,17 @@ function Shopping() {
         }}
       >
         <Icon name="plus" className="text-ink-3" />
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={600} placeholder="Milk, eggs, bananas…" aria-label="Add to the list" className="h-10 flex-1 bg-transparent text-[16px] focus:outline-none" />
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            // A list pasted from a note or a text keeps one thing per line (the box itself can't hold new lines).
+            const lines = listHeader(pastedLines(e.clipboardData.getData("text"))).rest;
+            if (lines.length < 2) return;
+            e.preventDefault();
+            addAll(lines);
+          }}
+          maxLength={600} placeholder="Milk, eggs, bananas…" aria-label="Add to the list" className="h-10 flex-1 bg-transparent text-[16px] focus:outline-none" />
         <Button size="sm" tone="ink" type="submit" disabled={!text.trim()}>
           Add
         </Button>

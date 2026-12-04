@@ -2,8 +2,9 @@ import * as chrono from "chrono-node";
 import { addDays, addMonths, diffDays, nthWeekdayOfMonth } from "../dates";
 import {
   ADMIN_WORDS, APPOINTMENT_WORDS, BILL_WORDS, CLEANING_WORDS, ERRAND_WORDS, EVENT_WORDS, FINANCIAL_WORDS, KID_WORDS,
-  MAINTENANCE, aisleFor, listForAisle,
+  MAINTENANCE, aisleFor, listForAisle, splitAtAnd,
 } from "./lexicon";
+import { listHeader, pastedLines } from "./pastedList";
 import { WEEKDAYS, type CaptureContext, type CaptureItem, type CaptureResult, type Recurrence, type TaskCategory, type Weekday } from "./schema";
 
 /*
@@ -239,7 +240,9 @@ function splitItems(text: string): { name: string; quantity: string | null }[] {
   return text
     .replace(/\b(?:to|on|for)\s+the\s+(?:shopping|grocery|groceries|costco|target)?\s*list\b.*$/i, "")
     .replace(/\s+(?:to|on|in|for)\s+(?:the\s+|our\s+|my\s+)?(?:groceries|grocery|shopping)(?:\s+list)?\s*$/i, "")
-    .split(/\s*,\s*(?:and\s+|&\s+)?|\s+and\s+|\s*&\s*|\s+plus\s+/i)
+    .split(/\s*,\s*(?:and\s+|&\s+)?/i)
+    // "Mac and cheese" is one thing; "milk and eggs" is two.
+    .flatMap(splitAtAnd)
     .map((raw) => {
       let name = raw.trim().replace(/^(?:some|more|extra|a few|a couple of|another|new)\s+/i, "");
       let quantity: string | null = null;
@@ -301,7 +304,53 @@ function splitClauses(sentence: string): string[] {
   return out.map((s) => s.trim().replace(/[,;]+$/, "")).filter(Boolean);
 }
 
+/*
+  A pasted list, one thing per line ("Milk / Hummus / Premade chili (whole foods) / Saltines ..."), is a shopping list:
+  each short line is one item, in its own words. It counts as one when its first line names a shop or list ("Grocery
+  list:", "Costco", "Add these to the shopping list"), or when most lines are short things and at least one is
+  something TwoFold knows. Anything else in it ("Call the dentist Friday") is read as usual.
+*/
+const NOT_SHOPPING_HEADER = /\b(?:to-?dos?|tasks?|chores?|reminders?|things to do|this week|today|tomorrow|ideas?|notes?)\b/i;
+const SHOPPING_HEADER = /\b(?:grocer\w*|shopping|store|costco|target|trader joe'?s|whole foods|aldi|walmart|kroger|publix|safeway|h-?e-?b|meijer|wegmans|buy|get|grab|pick up)\b/i;
+
+function isItemLine(line: string, ctx: CaptureContext): boolean {
+  if (line.split(" ").length > 8) return false;
+  if (CLAUSE_START.test(line) && !/^(?:pick up|get|grab|buy)\s+\S/i.test(line)) return false;
+  if (/\b(remind|appointment|meeting|practice|birthday|bill|due|pay|call|email|text|schedule|book)\b/i.test(line)) return false;
+  const when = extractWhen(line, ctx);
+  return !when.date && !when.time;
+}
+
+function pastedShoppingList(input: string, ctx: CaptureContext): CaptureResult | null {
+  const lines = pastedLines(input);
+  if (lines.length < 2) return null;
+  const { header, rest } = listHeader(lines);
+  if (header && NOT_SHOPPING_HEADER.test(header) && !SHOPPING_HEADER.test(header)) return null;
+  const itemLines = rest.filter((l) => isItemLine(l, ctx));
+  const shoppingHeader = Boolean(header && SHOPPING_HEADER.test(header));
+  const looksLikeList = rest.length >= 3 && itemLines.length >= Math.ceil(rest.length * 0.6) && itemLines.some((l) => aisleFor(l));
+  if (!(shoppingHeader && itemLines.length) && !looksLikeList) return null;
+
+  const named = header ? namedList(header.match(/\bgrocer\w*/i)?.[0]) : null;
+  const items: CaptureItem[] = [];
+  for (const line of rest) {
+    if (!itemLines.includes(line)) {
+      items.push(...parseLocally(line, ctx).items);
+      continue;
+    }
+    const name = line.replace(/^(?:please\s+)?(?:pick up|get|grab|buy)\s+/i, "").replace(/^(?:some|more)\s+/i, "");
+    const title = name.toLowerCase() === name ? capitalize(name) : name[0].toUpperCase() + name.slice(1);
+    const aisle = aisleFor(name) ?? "other";
+    const kidsThing = /\b(school supplies|crayons|markers|backpack|lunchbox|shoes for|clothes for|toys?)\b/i.test(name);
+    const list = kidsThing ? "kids" : aisle === "other" ? (named ?? "groceries") : listForAisle(aisle);
+    items.push(item({ type: "shopping_item", title: title.slice(0, 120), quantity: null, aisle, list, confidence: aisle === "other" ? 0.75 : 0.9 }));
+  }
+  return { items: items.slice(0, 40), summary: summarize(items) };
+}
+
 export function parseLocally(input: string, ctx: CaptureContext): CaptureResult {
+  const pasted = pastedShoppingList(input, ctx);
+  if (pasted) return pasted;
   const sentences = input
     .replace(/\s+/g, " ")
     .split(/(?<=[.!?;])\s+|\n+|(?<=[a-z])\.\s*$/i)

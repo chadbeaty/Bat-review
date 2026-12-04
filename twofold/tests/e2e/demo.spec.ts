@@ -414,6 +414,41 @@ test("'add spicy hummus to the grocery list' lands on Groceries under Dairy & de
   await expect(hummus).toBeVisible();
 });
 
+test("pasting a list (one thing per line) into the list's add box makes one item per line", async ({ page }) => {
+  await enterAs(page, "Maya", true);
+  await page.goto("/our-home");
+  await page.getByRole("tab", { name: /Shopping/ }).click();
+  const box = page.getByLabel("Add to the list");
+  await box.click();
+  // A text box can't hold new lines, so the phone squashed the paste into one long item (2026-12-04).
+  await box.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Milk\nHummus\nPremade chili (whole foods)\nSaltines\nAssuming we have some Mac and cheese?");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  for (const name of ["Hummus", "Premade chili (whole foods)", "Saltines", "Assuming we have some Mac and cheese?"]) {
+    await expect(page.getByTestId("shopping-row").filter({ hasText: name }).first()).toBeVisible();
+  }
+  await expect(page.getByTestId("shopping-row").filter({ hasText: /Hummus Premade/ })).toHaveCount(0);
+  await expect(box).toHaveValue("");
+});
+
+test("pasting a list into Ask files each line as a grocery item", async ({ page }) => {
+  await enterAs(page, "Maya", true);
+  await page.goto("/brain");
+  await page.getByLabel("Tell TwoFold anything").fill("Lettuce\nCucumber\nCroutons\nShredded chz if none");
+  await page.keyboard.press("Enter");
+  const shown = page.getByTestId("ask-filed").or(page.getByRole("dialog", { name: /what I heard/i }));
+  await expect(shown).toBeVisible();
+  const confirm = page.getByRole("dialog", { name: /what I heard/i }).getByRole("button", { name: /^(File|Save|Add)/ });
+  if (await confirm.isVisible().catch(() => false)) await confirm.first().click();
+  await page.goto("/our-home");
+  await page.getByRole("tab", { name: /Shopping/ }).click();
+  for (const name of ["Lettuce", "Cucumber", "Croutons", "Shredded chz if none"]) {
+    await expect(page.getByTestId("shopping-row").filter({ hasText: name }).first()).toBeVisible();
+  }
+});
+
 test("the site lets TwoFold use the microphone (a blocked mic made voice hear nothing)", async ({ page }) => {
   const res = await page.goto("/brain");
   const policy = res?.headers()["permissions-policy"] ?? "";
