@@ -65,3 +65,6 @@ Every site must look one-of-a-kind. Nobody should be able to tell an AI built it
 - Runs fully without any keys (device storage, library, weather and map places). Supabase (anonymous sign-in + RLS), Anthropic and Stripe switch on via env vars. Migrations in `sidequest/supabase/migrations/`; `tests/db/rls.test.ts` checks the rules. Not yet connected to a Supabase project: the org's free plan already has two active projects (Aged Takes, Gapper).
 - AI model default `claude-opus-5-5`; `AI_MODEL=claude-haiku-5-5` is ~40x cheaper per idea (owner to decide after comparing quality).
 
+
+## Makeup brush at store skill (`.claude/skills/makeup-brush-at-store/`)
+- The owner's reusable three-clip AI video ad series (store reaction "Don't show your girlfriend or wife this...", POV gift unwrap, use demo with a clean result). Swap the product, cast and backgrounds and keep the beats. First run: `softreset/content/` (Blush & Bloom brush spinner). Output is silent; the owner adds a trending sound in the app.
