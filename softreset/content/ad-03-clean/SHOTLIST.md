@@ -14,3 +14,11 @@ Same woman as Ad 01 (cast still `../ad-01-faint/gen/cast-a2-v1.png`, job `fd12ed
 | 9–12s | Pulls it out clean and fluffy, jaw drops, push-in on the brush. |
 
 No caption yet.
+
+## v2 (Chad's notes, 2026-12-05)
+
+- Music removed (all clips: `-an`). Silent files: `ad-03-v1-silent.mp4`, `ad-03-v2-silent.mp4`, `../ad-02-unwrap/ad-02-silent.mp4`.
+- Brush about half the size: small dome blush brush.
+- Clear spin-dry beat: lifted above the waterline but still inside the bowl, spun before it comes out.
+- Final shot: clean brush in sharp focus, her face blurred behind.
+- Clip: `raw/bathroom-clean-v2-raw.mp4` (job `9952b03e-e451-4b93-beac-bf078569cb93`), 12s, 84 credits (42 back).
