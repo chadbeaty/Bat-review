@@ -4,7 +4,8 @@ Dropshipping store for an electric makeup brush cleaner, sold as the **Bloom Bru
 
 ## Product
 - Shopify product `gid://shopify/Product/15477767602466`, handle `bloom-brush-spinner`.
-- Bundle variants: 1 Spinner $39.97 (compare-at $79.94), 2 Spinners $69.97 ($159.88), 3 Spinners $94.97 ($239.82). Unit cost $16.74.
+- Bundle variants (owner, 2026-12-05): 1 Spinner $39.99 (compare-at $59.99, save 33%), 2 Spinners $69.99 ($119.98, save 41%), 3 Spinners $99.99 ($179.97, save 44%). Each deal card shows its own discount. Unit cost $16.74.
+- Shipping (owner): delivery takes 7 to 12 business days.
 - Supplier: AliExpress item 3256807188479654.
 
 ## Images (`images/`)
@@ -22,4 +23,4 @@ Theme code: custom `bb-*` sections (`bb-product`, `bb-countdown`, `bb-image-text
 - No made-up review counts, star ratings or "people viewing" counters. A star-rating block exists but is off until there are real reviews.
 - Countdown runs to a real end date (setting on the bar; Dec 24, 2026 by default) and hides after it.
 - AI images and videos are product visuals, not customer photos or testimonials.
-- To confirm with the owner: shipping times (1 to 3 business days handling) and the 30-day money-back guarantee shown on the product page.
+- To confirm with the owner: the 30-day money-back guarantee shown on the product page.
