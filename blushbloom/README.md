@@ -1,0 +1,25 @@
+# Blush & Bloom (Shopify store)
+
+Dropshipping store for an electric makeup brush cleaner, sold as the **Bloom Brush Spinner**. Store: https://fnkcuh-yt.myshopify.com (Horizon theme, `gid://shopify/OnlineStoreTheme/193766457634`). Formerly planned as "Soft Reset" (videos in `../softreset/content/`).
+
+## Product
+- Shopify product `gid://shopify/Product/15477767602466`, handle `bloom-brush-spinner`.
+- Bundle variants: 1 Spinner $39.97 (compare-at $79.94), 2 Spinners $69.97 ($159.88), 3 Spinners $94.97 ($239.82). Unit cost $16.74.
+- Supplier: AliExpress item 3256807188479654.
+
+## Images (`images/`)
+Generated with Nano Banana 2.1 (Higgsfield) from the three product reference photos in `../softreset/content/product-refs/`. Full-size originals live in Shopify Files as `bb-0X-*.png`.
+
+## Logo (`logo/`)
+Drawn in code: `logo.html` (Bodoni Moda wordmark, rose italic ampersand, five-petal bloom), rendered by `node render.cjs` to `blush-bloom-logo.png` (plum, for light backgrounds) and `blush-bloom-logo-light.png` (for dark).
+
+## Look
+Layout follows the owner's reference store (countdown bar, gallery with dots, sale strip, benefit bullets, bundle deal cards, big add to cart, collapsible rows, sticky cart bar, image-and-text rows, wavy FAQ, scrolling ticker). Fonts: Bodoni Moda (headings), Jost (text). Palette: petal #FFF8F6, plum #3B1F2B, rose #B04F64, blush #F6DCDD.
+
+Theme code: custom `bb-*` sections (`bb-product`, `bb-countdown`, `bb-image-text`, `bb-faq`, `bb-ticker`, `bb-compare`), snippets `bb-vars`, `bb-bloom`, `bb-icon`, `bb-wave`, stylesheet `assets/blush-bloom.css`. Home page and product page use the same layout.
+
+## Honesty rules (kept on purpose)
+- No made-up review counts, star ratings or "people viewing" counters. A star-rating block exists but is off until there are real reviews.
+- Countdown runs to a real end date (setting on the bar; Dec 24, 2026 by default) and hides after it.
+- AI images and videos are product visuals, not customer photos or testimonials.
+- To confirm with the owner: shipping times (1 to 3 business days handling) and the 30-day money-back guarantee shown on the product page.
