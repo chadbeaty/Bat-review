@@ -23,4 +23,4 @@ Theme code: custom `bb-*` sections (`bb-product`, `bb-countdown`, `bb-image-text
 - No made-up review counts, star ratings or "people viewing" counters. A star-rating block exists but is off until there are real reviews.
 - Countdown runs to a real end date (setting on the bar; Dec 24, 2026 by default) and hides after it.
 - AI images and videos are product visuals, not customer photos or testimonials.
-- To confirm with the owner: the 30-day money-back guarantee shown on the product page.
+- 30-day money-back guarantee confirmed by the owner (2026-12-05). Refund and shipping policies are set in Shopify (Settings > Policies) to match the product page.
