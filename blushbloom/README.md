@@ -17,7 +17,7 @@ Drawn in code: `logo.html` (Bodoni Moda wordmark, rose italic ampersand, five-pe
 ## Look
 Layout follows the owner's reference store (countdown bar, gallery with dots, sale strip, benefit bullets, bundle deal cards, big add to cart, collapsible rows, sticky cart bar, image-and-text rows, wavy FAQ, scrolling ticker). Fonts: Bodoni Moda (headings), Jost (text). Palette: petal #FFF8F6, plum #3B1F2B, rose #B04F64, blush #F6DCDD.
 
-Theme code: custom `bb-*` sections (`bb-product`, `bb-countdown`, `bb-image-text`, `bb-faq`, `bb-ticker`, `bb-compare`), snippets `bb-vars`, `bb-bloom`, `bb-icon`, `bb-wave`, stylesheet `assets/blush-bloom.css`. Home page and product page use the same layout.
+Theme code: custom `bb-*` sections (`bb-product`, `bb-countdown`, `bb-image-text`, `bb-faq`, `bb-ticker`, `bb-compare`, plus home-page sections `bb-hero`, `bb-feature`, `bb-note`), snippets `bb-vars`, `bb-bloom`, `bb-icon`, `bb-wave`, stylesheet `assets/blush-bloom.css`. Home page (2026-12-05, owner asked for a basic brand home page): split hero with the counter photo, trust ticker, featured product card (live price and save %), "Hi, we're Blush & Bloom" brand note, gift image-text. The product page keeps the full sales layout.
 
 ## Honesty rules (kept on purpose)
 - No made-up review counts, star ratings or "people viewing" counters. A star-rating block exists but is off until there are real reviews.
