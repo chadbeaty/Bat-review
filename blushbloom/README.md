@@ -23,4 +23,12 @@ Theme code: custom `bb-*` sections (`bb-product`, `bb-countdown`, `bb-image-text
 - No made-up review counts, star ratings or "people viewing" counters. A star-rating block exists but is off until there are real reviews.
 - Countdown runs to a real end date (setting on the bar; Dec 24, 2026 by default) and hides after it.
 - AI images and videos are product visuals, not customer photos or testimonials.
-- 30-day money-back guarantee confirmed by the owner (2026-12-05). Refund and shipping policies are set in Shopify (Settings > Policies) to match the product page.
+- 30-day money-back guarantee confirmed by the owner (2026-12-05). Refund and shipping policies still need to be pasted in by the owner (Settings > Policies): this connection lacks permission to write them. Text below.
+
+## Policy text (paste into Shopify: Settings > Policies)
+
+**Return and refund policy**
+> 30-day money-back guarantee. If you're not happy with your Bloom Brush Spinner, email us within 30 days of delivery with your order number, and we'll make it right with a refund. Once your refund is approved, it goes back to your original payment method. Your bank or card company may take a few business days to show it. If your order arrives damaged or isn't what you ordered, email us a photo and we'll sort it out.
+
+**Shipping policy**
+> Delivery takes 7 to 12 business days. You'll get a tracking link by email as soon as your order ships. Questions? Email us with your order number and we'll help.
