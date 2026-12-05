@@ -70,8 +70,8 @@ Pull frames with ffmpeg (for example 1 frame per second into a contact sheet) an
 
 ## Lessons from the first run (follow these)
 
-- **Product size:** say how big it is next to a hand, e.g. "palm-sized". For the brush, the owner wanted a small dome blush brush about half the size of the model's first pick.
-- **Finishing step as its own beat:** the spin-dry needed its own time slot and exact wording ("lifted above the waterline but still inside the jar, spins dry") before the model showed it.
+- **Product size:** say how big it is next to a hand, e.g. "palm-sized". For the brush, the owner wanted a small dome blush brush about half the size of the model's first pick. Run 2 still came out with a full-size brush: put the size in the cast or prop description and again in the final beat.
+- **Finishing step as its own beat:** the spin-dry needed its own time slot and exact wording ("lifted above the waterline but still inside the jar, spins dry") before the model showed it. On run 2 a low side angle at the jar still let the brush spin just above the rim, so for the spin-dry ask for the camera to look down into the jar from slightly above, with the jar rim visible above the bristles.
 - **Focus on the result:** end on a slow push-in with the clean item in sharp focus and her face blurred behind it.
 - **No faint:** clip 1 was first written with her fainting. The owner dropped it, so she just stops, eyes wide, hand over her mouth.
 - **Matching clothes:** use the same sleeves and nails in clip 2 as on the cast still, so the clips cut together.
