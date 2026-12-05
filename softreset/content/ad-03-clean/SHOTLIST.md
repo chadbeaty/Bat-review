@@ -22,3 +22,10 @@ No caption yet.
 - Clear spin-dry beat: lifted above the waterline but still inside the bowl, spun before it comes out.
 - Final shot: clean brush in sharp focus, her face blurred behind.
 - Clip: `raw/bathroom-clean-v2-raw.mp4` (job `9952b03e-e451-4b93-beac-bf078569cb93`), 12s, 84 credits (42 back).
+
+## Sound effects, no music (2026-12-05)
+
+The owner wanted sound effects without the AI music. Splitting the stems couldn't separate the music cleanly, so new foley was generated to match each clip (Higgsfield `seed_audio_1_5`, mode `generate`, with the clip's video job as `video_references` and a "foley only, NO music" prompt; about 4 credits each), loudness-normalized to -16 LUFS and put under the video:
+- `../ad-01-faint/ad-01-final-sfx.mp4` (captioned store clip; audio job `ffc8e586-a0b2-40a6-ac37-ae4ac8619119`)
+- `../ad-02-unwrap/ad-02-sfx.mp4` (audio job `a31fd237-807e-47df-8ba0-8572a946ff67`)
+- `ad-03-v2-sfx.mp4` (audio job `1d5a74e7-5e59-45d2-b9c4-7b8341b51361`)
